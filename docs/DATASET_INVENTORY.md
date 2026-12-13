@@ -1,0 +1,52 @@
+# Public qPCR dataset inventory
+
+Assessment date: 2026-12-13. This inventory distinguishes raw amplification curves from derived Ct/clinical surveillance records.
+
+## 1. qPCR-amp-call
+
+- Repository: https://github.com/bbrintz/qPCR-amp-call
+- Archive: https://zenodo.org/records/13798821
+- DOI: https://doi.org/10.5281/zenodo.13798821
+- Related paper: Brintz et al., *Automated post-run analysis of arrayed quantitative PCR amplification curves using machine learning*, Gates Open Research (2025), DOI: https://doi.org/10.12688/gatesopenres.16313.1
+- Platform: TaqMan Array Card (TAC), a high-throughput arrayed qPCR platform.
+- GitHub files inspected directly:
+  - `raw_training.csv`: 30,921,212 bytes; 8,000 data rows × 387 columns. Contains 40 cycles, 100 card IDs, FAM/VIC channels and 384 well-position columns per row.
+  - `qpcr_training_data.csv`: 39,852,277 bytes; 56,539 data rows × 63 columns. Contains card/dye/position identifiers, engineered curve features, `ct`, `truth`, and model-derived fields. The observed `truth` counts are 8,192 amplified and 48,347 not-amplified; Ct is missing for the 48,347 non-amplified records.
+- Paper-level scale: 165,214 amplification curves used for model development/testing and 1,472 reactions in an external EQA comparison. These are paper-reported totals and must not be conflated with the row counts of the two CSV files inspected here.
+- Intended use: curve-level amplification classification and Ct estimation against the study's manual analysis labels. `truth` is an amplification label, not a disease diagnosis.
+- Licence: the GitHub repository contains a CC0-1.0 LICENSE and the article states CC0 for the data. The Zenodo record page separately displays CC BY 4.0. The downloader targets the GitHub repository files; retain attribution and re-check the applicable terms before redistributing the Zenodo archive.
+- Limitations: TAC-specific data; transfer to other qPCR instruments, kits, chemistries and laboratories must be tested. Use card/run-grouped splits; never randomly split wells from the same card across train and test.
+
+## 2. artus HIV-1 qPCR
+
+- Harvard Dataverse: https://doi.org/10.7910/DVN/0QQNPF
+- Related article: Marongiu et al., *maxRatio improves the detection of samples with abnormal amplification profiles on QIAgen's artus HIV-1 qPCR assay*, F1000Research 9:1030, DOI: https://doi.org/10.12688/f1000research.25738.1
+- Dataset version 2.0; release 2020-08-12; latest release 2021-08-26.
+- Assay/platform: QIAGEN artus HIV-1 qPCR; dataset description reports 126 runs and 2,563 reactions, with HIV target and external-control channels.
+- Public Dataverse tabular metadata:
+  - `amplificationDataRaw.tab`: 128,150 observations; 1 variable; 5.4 MB displayed.
+  - `dictionary.tab`: 18 observations; 3 variables; 1.1 KB displayed.
+  - `viralLoads.tab`: 2,544 observations; 1 variable; 261.6 KB displayed.
+- Licence/access: CC0 1.0; dataset and files are marked unrestricted in public metadata.
+- Count discrepancy: dataset description says 2,563 reactions while the article abstract and viralLoads file metadata indicate 2,544. Reconcile after downloading and parsing the files.
+- Intended use: raw curve/QC analysis and comparison of viral-load estimation methods. Do not treat the derived viral-load values as independent clinical ground truth without establishing their reference method and provenance.
+
+## 3. Arizona SARS-CoV-2 Surveillance
+
+- Dryad: https://doi.org/10.5061/dryad.z08kprrsh
+- Related article: https://pmc.ncbi.nlm.nih.gov/articles/PMC12564657/
+- File: `Surveillance_data_v2.csv`, approximately 291.97 MB.
+- Dataset description: approximately 1.4 million saliva RT-PCR tests and 94,330 reported infections, collected 2020–2023.
+- Assays: TaqPath COVID-19 Combo Kit 1.0 and Fast PCR Combo Kit 2.0; Ct variables include N, ORF1ab, S and internal controls (MS2/RNase P).
+- Data type: derived Ct, test outcomes, sequencing and cohort metadata. It is not a raw amplification-curve dataset.
+- Licence/reuse: the public landing page reviewed for this assessment did not clearly establish a reuse licence; it says to contact the authors for additional information. The file also contains pseudonymous sample/participant identifiers and demographic fields.
+- Decision: do not download, mirror, or commit the row-level file until reuse terms and data-governance requirements are confirmed. If cleared, use only the minimum necessary variables and keep the data outside public source control.
+
+## Validation policy
+
+1. Preserve each source file unchanged and record SHA-256, source URL, retrieval timestamp and licence.
+2. Keep public research data separate from any project pilot or clinical data.
+3. Do not use derived `ct`, `truth`, or post-run model output as predictors when those fields define the target; prevent label leakage.
+4. Split qPCR-amp-call by card/run group, not random well-level rows.
+5. Keep external EQA and any independent reference set out of training and model selection.
+6. Public datasets support analytical research only; they do not establish clinical performance or TRL 5 in a relevant laboratory environment.
