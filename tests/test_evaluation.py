@@ -58,9 +58,10 @@ def test_grouped_evaluation_prefers_card_level_split():
 
 def test_grouped_evaluation_rejects_single_class_group_coverage():
   rows = []
-  for card in range(4):
-    for status in ([0] if card < 2 else [1]):
-      for sample in range(10):
+  for card in range(3):
+    statuses = [0] if card == 0 else [1]
+    for status in statuses:
+      for sample in range(20):
         rows.append({
           "Card_ID": f"card-{card}",
           "Feature_1": float(sample),
