@@ -23,6 +23,10 @@ data/raw/*.csv
 !data/.gitkeep
 !data/models/.gitkeep
 
+# Public research datasets are downloaded locally and never committed
+data/real/*
+!data/real/README.md
+
 # IDE
 .idea/
 .vscode/
