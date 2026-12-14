@@ -107,7 +107,8 @@ Parsel دو ماژول مستقل دارد. استقلال صرفاً در سط�
 - [x] مسیر data_path در endpointهای ML به دایرکتوری application data محدود شد و مسیرهای خارج از آن رد می‌شوند؛ استفاده از dataset ID ثبت‌شده به‌جای filesystem path همچنان به‌عنوان بهبود بعدی باقی است.
 - [ ] تعریف API و schema اختصاصی برای HIV dilution standards، با رد صریح ukn، ntc و نمونه بیمار.
 - [x] سرویس inference مستقل HIV-DILUTION اضافه شد: فقط type=std را می‌پذیرد، مدل را با SHA-256 کامل pin می‌کند، feature count را کنترل می‌کند و خروجی را با برچسب research-only برمی‌گرداند؛ endpoint عمومی و deployment config آن هنوز پیاده‌سازی نشده‌اند.
-- [ ] تعریف قرارداد خروجی QPCR-CURVE مستقل از schema تشخیص عمومی فعلی.
+- [ ] تعریف API و schema مستقل برای QPCR-CURVE و اتصال آن به workflow import.
+- [x] سرویس inference مستقل QPCR-CURVE اضافه شد: دو artifact جداگانه classifier و Ct regressor با SHA-256 pin می‌شوند؛ ورودی 40 چرخه‌ای و metadata لازم اعتبارسنجی می‌شود؛ خروجی صرفاً amplification probability/flag و Ct پژوهشی است، نه تشخیص بیماری.
 - [ ] افزودن تست منفی cross-module: ورودی/مدل/metadata ماژول دیگر باید رد شود.
 - [x] مسیر آموزش classifier اکنون artifact را روی partition آموزش می‌دهد و همان artifact را فقط روی partition نگه‌داشته‌شده ارزیابی می‌کند؛ مبنای خروجی به‌صراحت holdout ثبت می‌شود. endpointهای ارزیابی عمومی نیز از grouped out-of-fold استفاده می‌کنند و در production غیرفعال‌اند.
 - [ ] افزودن تست checksum و compatibility برای artifact و preprocessing.
