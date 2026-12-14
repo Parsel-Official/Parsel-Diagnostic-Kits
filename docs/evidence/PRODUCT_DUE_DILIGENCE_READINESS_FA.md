@@ -8,7 +8,7 @@ Scope: repository evidence and software controls only. This is not an external e
 
 - Current whole-product position: **TRL 4; TRL 5 not yet demonstrated**.
 - The software and research evidence package is materially more reviewable than a prototype-only submission.
-- The CI run for commit `8dee809` passed all four jobs: unit tests, lint, public qPCR archive schema audit, and Docker build.
+- GitHub Actions CI run [49291196007](https://github.com/Parsel-Official/Parsel-Diagnostic-Kits/actions/runs/49291196007) for exact commit `b7113af32e12bce3320a6ec8008ee34a51fec13a` completed successfully on 2026-12-14. All four jobs passed: Unit tests, Lint, Audit committed public qPCR archives, and Docker build.
 - The product still lacks verified end-to-end operation in the intended laboratory environment using the intended instrument/assay and independent reference results.
 - A domain expert must determine whether the evidence meets the applicable TRL framework and intended-use requirements.
 
