@@ -45,3 +45,31 @@ def test_rdml_source_uses_xml_content_type(monkeypatch):
   assert captured["object_key"].endswith(".rdml")
   assert captured["content_type"] == "application/xml"
   assert uri.startswith("s3://test-bucket/qpcr-imports/")
+
+
+def test_production_storage_failure_never_falls_back_to_local_disk(monkeypatch, tmp_path):
+  from types import SimpleNamespace
+
+  import pytest
+  from parsel_diagnostics.core import storage
+
+  class BrokenObjectStore:
+    def head_bucket(self, **kwargs):
+      raise OSError("unavailable")
+
+    def create_bucket(self, **kwargs):
+      raise OSError("unavailable")
+
+    def upload_fileobj(self, *args, **kwargs):
+      raise OSError("unavailable")
+
+  service = storage.StorageService.__new__(storage.StorageService)
+  service.bucket = "test-bucket"
+  service.client = BrokenObjectStore()
+  monkeypatch.setattr(storage, "get_settings", lambda: SimpleNamespace(app_env="production"))
+  monkeypatch.chdir(tmp_path)
+
+  with pytest.raises(RuntimeError, match="local fallback is disabled in production"):
+    service.upload_bytes(b"raw-lab-data", "qpcr-imports/test.csv", "text/csv")
+
+  assert not (tmp_path / "data" / "uploads").exists()
