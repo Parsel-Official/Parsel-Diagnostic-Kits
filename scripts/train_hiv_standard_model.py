@@ -137,6 +137,7 @@ def write_outputs(
     model_path = output / "model.joblib"
     joblib.dump(model, model_path)
     manifest = {
+        "task": "research-only regression of log10(conc_given) for standard dilution samples",
         "archive": archive_path.name,
         "source_url": "https://doi.org/10.7910/DVN/0QQNPF",
         "source_hashes": source_hashes,
