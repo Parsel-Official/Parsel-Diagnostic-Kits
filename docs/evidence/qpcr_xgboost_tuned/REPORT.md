@@ -54,3 +54,7 @@ The selected classifier parameters were retrained using only the first 30, 35, o
 | 40 | 0.99791 | 0.99681 | 99.21% | 98.50% | 99.92% | 28 |
 
 Removing the final cycles reduces sensitivity substantially. Late-cycle measurements carry important discriminative information in this dataset; shortened-run use is not supported by the current evidence. This exploratory result requires follow-up with instrument- and assay-specific data.
+
+
+### Concentration of false negatives by card
+Of the 14 VIC false negatives at threshold 0.50, 10 occurred on holdout card 1 (10 of 132 VIC-positive wells on that card). This clustering makes card-level effects a priority for investigation. It does not identify the cause; the source card metadata, raw curves, plate layout, and label mapping should be audited before attributing it to assay chemistry or instrument behavior.
