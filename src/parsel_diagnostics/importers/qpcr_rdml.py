@@ -161,9 +161,11 @@ def parse_qpcr_rdml(
       calibration_lot=calibration_lot,
       ct_value=ct_value,
       curve_data=curve,
-      quality_score=0.9 if ct_value is not None else 0.4,
-      signal_to_noise=3.0 if ct_value is not None and ct_value < 40 else 1.0,
-      amplification_efficiency=0.95 if ct_value is not None else 0.5,
+      # RDML values are not instrument QC measurements. Keep them unknown unless
+      # explicit source fields are parsed and mapped by a validated adapter.
+      quality_score=None,
+      signal_to_noise=None,
+      amplification_efficiency=None,
     )
 
     wells.append(
