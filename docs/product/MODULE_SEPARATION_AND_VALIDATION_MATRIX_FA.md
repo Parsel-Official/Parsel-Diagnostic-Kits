@@ -103,8 +103,8 @@ Parsel دو ماژول مستقل دارد. استقلال صرفاً در سط�
 ## 7. شکاف‌های پیاده‌سازی که باید در کد بسته شوند
 - [ ] بررسی و جداسازی registry فعلی مشترک به namespaceهای مستقل ماژول‌ها.
 - [ ] جلوگیری از promotion هر artifact فاقد validation evidence قابل راستی‌آزمایی.
-- [ ] بازبینی مسیرهای /ml/evaluate و /ml/evaluate-pilot: کد فعلی مدل را روی همان ورودی fit و evaluate می‌کند؛ این resubstitution فقط باید به‌عنوان ابزار توسعه/تحلیل اکتشافی مشخص شود و نباید گزارش اعتبارسنجی مستقل یا مجوز sign-off تلقی شود.
-- [ ] حذف یا محدودکردن هر مسیر عمومی که امکان ارسال فایل دلخواه از طریق data_path به عملیات ML را می‌دهد؛ استفاده از شناسه dataset ثبت‌شده و allowlist به‌جای مسیر filesystem.
+- [x] مسیرهای /ml/evaluate و /ml/evaluate-pilot در production مسدود شدند؛ همچنان در محیط غیرproduction صرفاً ارزیابی اکتشافی resubstitution هستند و اعتبارسنجی مستقل محسوب نمی‌شوند.
+- [x] مسیر data_path در endpointهای ML به دایرکتوری application data محدود شد و مسیرهای خارج از آن رد می‌شوند؛ استفاده از dataset ID ثبت‌شده به‌جای filesystem path همچنان به‌عنوان بهبود بعدی باقی است.
 - [ ] تعریف API و schema اختصاصی برای HIV dilution standards، با رد صریح ukn، ntc و نمونه بیمار.
 - [ ] تعریف قرارداد خروجی QPCR-CURVE مستقل از schema تشخیص عمومی فعلی.
 - [ ] افزودن تست منفی cross-module: ورودی/مدل/metadata ماژول دیگر باید رد شود.
