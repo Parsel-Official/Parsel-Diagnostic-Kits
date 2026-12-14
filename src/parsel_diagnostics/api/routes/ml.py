@@ -245,6 +245,18 @@ def configure_ab_test(
       status_code=409,
       detail="With production locked, A/B is only enabled through change control",
     )
+  if body.enabled:
+    challenger = registry.versions.get(body.challenger_version)
+    if (
+      not challenger
+      or challenger.status != "validated"
+      or not challenger.validation_protocol_id
+      or challenger.version == registry.production_version
+    ):
+      raise HTTPException(
+        status_code=409,
+        detail="A/B challenger must be a separately validated model with a signed protocol",
+      )
   registry.ab_test.enabled = body.enabled
   registry.ab_test.challenger_version = body.challenger_version
   registry.ab_test.traffic_pct = body.traffic_pct
