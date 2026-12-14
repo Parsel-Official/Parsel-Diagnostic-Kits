@@ -36,13 +36,13 @@ class DriftMonitorService:
     diagnoses = (
       self.db.query(Diagnosis)
       .filter(Diagnosis.model_version == version)
-      .order_by(Diagnosis.created_at.desc())
+      .order_by(Diagnosis.created_at.desc(), Diagnosis.id.desc())
       .limit(lookback)
       .all()
     )
     samples = (
       self.db.query(Sample)
-      .order_by(Sample.created_at.desc())
+      .order_by(Sample.created_at.desc(), Sample.id.desc())
       .limit(lookback)
       .all()
     )
