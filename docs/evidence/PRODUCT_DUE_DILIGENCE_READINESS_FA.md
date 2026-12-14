@@ -8,7 +8,7 @@ Scope: repository evidence and software controls only. This is not an external e
 
 - Current whole-product position: **TRL 4; TRL 5 not yet demonstrated**.
 - The software and research evidence package is materially more reviewable than a prototype-only submission.
-- GitHub Actions CI run [49291196007](https://github.com/Parsel-Official/Parsel-Diagnostic-Kits/actions/runs/49291196007) for exact commit `b7113af32e12bce3320a6ec8008ee34a51fec13a` completed successfully on 2026-12-14. All four jobs passed: Unit tests, Lint, Audit committed public qPCR archives, and Docker build.
+- GitHub Actions CI run [49301847713](https://github.com/Parsel-Official/Parsel-Diagnostic-Kits/actions/runs/49301847713) for exact code commit `cfd422ca897a363c2b44d6c704b4433aefd6cb13` completed successfully on 2026-12-14. All four jobs passed: Unit tests, Lint, Audit committed public qPCR archives, and Docker build.
 - The product still lacks verified end-to-end operation in the intended laboratory environment using the intended instrument/assay and independent reference results.
 - A domain expert must determine whether the evidence meets the applicable TRL framework and intended-use requirements.
 
@@ -22,7 +22,9 @@ Scope: repository evidence and software controls only. This is not an external e
 | Data ingestion | `docs/REAL_DATA_INGESTION.md`, CSV/RDML importers and tests | Import handling, rejection of incomplete curves and avoidance of fabricated QC values |
 | Raw-file traceability | `src/parsel_diagnostics/api/routes/import_qpcr.py`, `src/parsel_diagnostics/core/storage.py`, `tests/test_qpcr_raw_archive.py` | SHA-256 of uploaded bytes, content-addressed object key, audit URI and fail-closed production storage behavior |
 | Software verification | GitHub Actions CI | Test/lint/archive-audit/container-build status for the specific commit shown by the run |
-| Validation plan | `docs/validation/CLINICAL_PERFORMANCE_VALIDATION_PROTOCOL_FA.md` | Draft framework for future independent study; not evidence that a study has occurred |
+| Validation plan | `docs/validation/CLINICAL_PERFORMANCE_VALIDATION_PROTOCOL_FA.md`, `docs/validation/INDEPENDENT_VALIDATION_EXECUTION_RECORD_TEMPLATE_FA.md` | Draft study framework and blank execution record; neither proves that a study has occurred |
+| Intended use and module boundaries | `docs/product/INTENDED_USE_AND_PRODUCT_BOUNDARY_FA.md`, `docs/product/MODULE_SEPARATION_AND_VALIDATION_MATRIX_FA.md` | Provisional two-module scope, separate data/model/validation boundaries and remaining integration work |
+| Research inference wrappers | `src/parsel_diagnostics/ml/qpcr_curve.py`, `src/parsel_diagnostics/ml/hiv_dilution.py` and matching tests | Checksum-pinned research inference; qPCR amplification/Ct only and HIV standard-dilution rows only; not yet exposed through module-specific API endpoints |
 | TRL gap analysis | `docs/evidence/TRL5_FINAL_GAP_ASSESSMENT_FA.md` | Current known blockers and evidence boundaries |
 
 ## Critical controls added during this readiness pass
@@ -45,11 +47,28 @@ The previous clinical-validation service fitted a new model on the same dataset 
 
 The endpoint now records the protocol as `blocked`, marks `passed=false`, records the reason in the audit trail, and refuses sign-off. This is intentionally fail-closed. It remains blocked until the implementation evaluates a pre-trained, checksum-verified, locked model against a provenance-verified independent holdout cohort under a pre-specified analysis plan.
 
+## Additional software safeguards and module separation
+
+### Two independent research modules
+
+- **QPCR-CURVE:** separate amplification classifier and Ct regressor; 40-cycle schema; training-compatible baseline normalization; artifact SHA-256 verification; threshold is included in each inference result. The output is an amplification pattern and Ct estimate, not disease status.
+- **HIV-DILUTION:** separate regressor; only rows explicitly marked `type=std` are accepted; `ukn`, `ntc` and patient rows are rejected; artifact SHA-256 and feature count are checked. The output is a research estimate for standard-dilution rows, not patient viral load.
+- Both inference services load model artifacts through training-generated manifests. The training artifacts themselves are not committed as runtime production artifacts; they must be generated, reviewed and deployed through a controlled process.
+- The two services are not yet connected to independent authenticated API endpoints, upload workflows, deployment settings or a module-specific production registry. They remain research-only.
+
+### Model lifecycle and evaluation controls
+
+- Generic ML dataset paths are restricted to the application data directory.
+- Exploratory evaluation endpoints are disabled in production; non-production evaluation uses grouped out-of-fold analysis.
+- Classifier training now evaluates the saved artifact on the held-out partition, and the result basis is explicitly recorded as holdout.
+- Model registry promotion rejects staging models and requires a matching recorded validation protocol; A/B challengers must be validated; forced promotion is routed through change control; rollback excludes unvalidated candidates.
+- These controls improve software governance. They do not replace an independent laboratory validation study.
+
 ## Remaining gates before a defensible TRL 5 review
 
 ### Must be completed in the relevant laboratory environment
-1. Freeze the intended use: target analyte/condition, specimen type, assay/kit, instrument/export format, intended users and exact role of Parsel output.
-2. Run representative real instrument exports through the deployed product from upload to QC, inference and report.
+1. Obtain formal owner/laboratory approval of the provisional Intended Use for each module; confirm the target instrument, assay/kit, sample/material type, export format and exact role of each output.
+2. Complete the separate authenticated API and upload integration for both research modules, then run representative real instrument exports through the deployed product from upload to QC, inference and report.
 3. Preserve the independent reference-method result for each included sample and define discordance adjudication before analysis.
 4. Use a locked model and a holdout cohort that was not used for training, feature selection, threshold selection or tuning.
 5. Demonstrate the intended instrument, reagent lot and relevant operating conditions; document invalids, exclusions and missing data.
@@ -57,7 +76,7 @@ The endpoint now records the protocol as `blocked`, marks `passed=false`, record
 7. Record environment identity, software/model hashes, operator roles, timestamps, raw-file hashes and audit verification.
 
 ### Must be completed for deployment assurance
-1. Deploy PostgreSQL, Redis and S3-compatible object storage in a controlled staging environment.
+1. Generate and checksum the module model artifacts from the recorded training scripts, then configure their manifest paths and access controls in a controlled staging deployment.
 2. Verify authentication, role separation, tenant isolation and audit access with negative as well as positive tests.
 3. Configure encryption in transit/at rest, least-privilege storage credentials, retention/versioning or object-lock controls, backups and a witnessed restore test.
 4. Run integration and load tests against the actual deployment topology; Docker image build is not an integration test.
@@ -84,6 +103,7 @@ The endpoint now records the protocol as `blocked`, marks `passed=false`, record
 - A successful CI run demonstrates only the checks implemented in that workflow for its exact commit.
 - Public research datasets are not a substitute for an independent cohort from the intended environment.
 - The qPCR amplification-curve task and HIV dilution-standard regression task are distinct; they must not be combined into one clinical intended-use claim.
+- The new inference wrappers are research-only software components; until API integration, deployment configuration and independent module-specific validation are complete, they are not a released diagnostic workflow.
 - No code change, simulated dataset, public benchmark or draft protocol can stand in for a real laboratory study or an expert's formal determination.
 - Until the remaining gates are evidenced, whole-product TRL 5 must not be claimed.
 
