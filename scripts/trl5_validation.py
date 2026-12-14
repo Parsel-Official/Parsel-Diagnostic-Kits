@@ -108,7 +108,6 @@ def main() -> int:
     CURVE_FEATURES, build_curve_model, curves_to_features, train_curve_classifier,
   )
   from parsel_diagnostics.ml.registry import ModelRegistry
-  from parsel_diagnostics.pipeline.feature_extraction import analyze_curve
   from parsel_diagnostics.pipeline.runner import process_sample
   from parsel_diagnostics.schemas import SampleInput
 
@@ -141,7 +140,6 @@ def main() -> int:
                        f"SD <= {CRITERIA['A1_ct_sd_max']} cycles"))
 
   # ------------------------------------------------------------ A2 clean NTC integrity
-  rng = np.random.default_rng(SEED_STRESS)
   ntc_raw = generate_curve_dataset(1200, seed=SEED_STRESS, devices=tuple(DEVICES),
                                    prevalence=0.0, artifact_rate=0.0)
   ntc = curves_to_features(ntc_raw)
