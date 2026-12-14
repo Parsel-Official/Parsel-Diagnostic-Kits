@@ -73,3 +73,27 @@ def test_production_storage_failure_never_falls_back_to_local_disk(monkeypatch, 
     service.upload_bytes(b"raw-lab-data", "qpcr-imports/test.csv", "text/csv")
 
   assert not (tmp_path / "data" / "uploads").exists()
+
+def test_production_storage_download_failure_never_reads_local_fallback(monkeypatch, tmp_path):
+  from types import SimpleNamespace
+
+  import pytest
+  from parsel_diagnostics.core import storage
+
+  class BrokenObjectStore:
+    def download_fileobj(self, *args, **kwargs):
+      raise OSError("unavailable")
+
+  service = storage.StorageService.__new__(storage.StorageService)
+  service.bucket = "test-bucket"
+  service.client = BrokenObjectStore()
+  monkeypatch.setattr(storage, "get_settings", lambda: SimpleNamespace(app_env="production"))
+  monkeypatch.chdir(tmp_path)
+  local_path = tmp_path / "data" / "uploads" / "qpcr-imports" / "test.csv"
+  local_path.parent.mkdir(parents=True)
+  local_path.write_bytes(b"stale-local-copy")
+
+  with pytest.raises(RuntimeError, match="local fallback is disabled in production"):
+    service.download_bytes("qpcr-imports/test.csv")
+
+  assert local_path.read_bytes() == b"stale-local-copy"
