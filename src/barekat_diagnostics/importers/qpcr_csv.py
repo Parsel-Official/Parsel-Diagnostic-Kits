@@ -1,4 +1,8 @@
-"""Importer for qPCR instrument CSV output."""
+"""Importer for qPCR instrument CSV output.
+
+Missing Ct/QC values stay missing. The importer must never manufacture QC evidence
+from a Ct value; downstream QC can only use measurements actually present in the file.
+"""
 
 from __future__ import annotations
 
@@ -16,6 +20,9 @@ _CT_KEYS = ("ct", "cq", "cт", "ct mean", "cq mean", "threshold cycle")
 _TARGET_KEYS = ("target", "gene", "assay", "detector", "target name")
 _ROLE_KEYS = ("role", "sample type", "type", "control", "task")
 _CURVE_KEYS = ("fluorescence", "curve", "raw fluorescence", "rn", "delta rn")
+_SNR_KEYS = ("signal to noise", "signal-to-noise", "signal/noise", "snr")
+_EFFICIENCY_KEYS = ("amplification efficiency", "pcr efficiency", "efficiency")
+_QUALITY_KEYS = ("quality score", "qc score", "quality")
 
 
 def _norm(header: str) -> str:
@@ -46,16 +53,30 @@ def _parse_ct(value: str | None) -> float | None:
     return None
 
 
+def _parse_optional_float(value: str | None) -> float | None:
+  return _parse_ct(value)
+
+
 def _parse_curve(value: str | None) -> list[float] | None:
+  """Parse a vector-valued fluorescence cell; accept semicolon/pipe/space/comma separators."""
   if not value or not value.strip():
     return None
-  parts = re.split(r"[;|\s]+", value.strip())
+  text = value.strip()
+  if text.startswith("[") and text.endswith("]"):
+    text = text[1:-1].strip()
+  # Commas are treated as vector separators here. Decimal-comma values should use
+  # semicolon or pipe separators, which remain unambiguous.
+  if ";" in text or "|" in text or any(ch.isspace() for ch in text):
+    parts = re.split(r"[;|\s]+", text)
+  else:
+    parts = text.split(",")
   points: list[float] = []
   for part in parts:
-    if not part:
+    token = part.strip().strip("[]")
+    if not token:
       continue
     try:
-      points.append(float(part.replace(",", ".")))
+      points.append(float(token.replace(",", ".")))
     except ValueError:
       return None
   return points or None
@@ -87,14 +108,21 @@ def parse_qpcr_csv(
   calibration_lot: str | None = None,
   default_kit_type: str = "qpcr",
 ) -> list[ImportedQpcrWell]:
-  """Parse a qPCR instrument CSV into a list of wells."""
+  """Parse summary or vector-curve qPCR CSV exports into wells.
+
+  A row is accepted when it has a sample/well identifier and at least one of Ct or
+  raw fluorescence. If QC measurements are absent, their schema fields remain None.
+  """
   text = content.decode("utf-8-sig") if isinstance(content, bytes) else content
-  # Skip the metadata lines at the start of the file until reaching the header
   lines = text.splitlines()
   header_idx = 0
   for i, line in enumerate(lines[:40]):
     lower = line.lower()
-    if "sample" in lower and ("ct" in lower or "cq" in lower or "well" in lower):
+    has_sample = "sample" in lower
+    has_measurement = any(
+      key in lower for key in ("ct", "cq", "well", "fluorescence", "curve", "delta rn")
+    )
+    if has_sample and has_measurement:
       header_idx = i
       break
 
@@ -109,11 +137,14 @@ def parse_qpcr_csv(
   target_col = _find_col(headers, _TARGET_KEYS)
   role_col = _find_col(headers, _ROLE_KEYS)
   curve_col = _find_col(headers, _CURVE_KEYS)
+  snr_col = _find_col(headers, _SNR_KEYS)
+  efficiency_col = _find_col(headers, _EFFICIENCY_KEYS)
+  quality_col = _find_col(headers, _QUALITY_KEYS)
 
   if not sample_col and not well_col:
     raise ValueError("The Sample or Well column was not found in the CSV")
-  if not ct_col:
-    raise ValueError("The Ct/Cq column was not found in the CSV")
+  if not ct_col and not curve_col:
+    raise ValueError("The CSV must contain a Ct/Cq column or a raw fluorescence curve column")
 
   wells: list[ImportedQpcrWell] = []
   seen: set[str] = set()
@@ -125,15 +156,19 @@ def parse_qpcr_csv(
       continue
 
     sample_id = sample_raw or f"WELL-{well_raw}"
-    # prevent duplicates within a file
     unique_key = f"{sample_id}|{well_raw}|{row.get(target_col) if target_col else ''}"
     if unique_key in seen:
       sample_id = f"{sample_id}-{row_num}"
     seen.add(unique_key)
 
     ct_value = _parse_ct(row.get(ct_col) if ct_col else None)
-    role = _infer_role(row.get(role_col) if role_col else None, sample_id)
     curve = _parse_curve(row.get(curve_col) if curve_col else None)
+    if ct_value is None and curve is None:
+      raise ValueError(
+        f"Row {row_num} has neither a valid Ct/Cq value nor a parseable raw curve"
+      )
+
+    role = _infer_role(row.get(role_col) if role_col else None, sample_id)
     target = (row.get(target_col) or "").strip() if target_col else None
 
     sample = SampleInput(
@@ -142,9 +177,11 @@ def parse_qpcr_csv(
       calibration_lot=calibration_lot,
       ct_value=ct_value,
       curve_data=curve,
-      quality_score=0.9 if ct_value is not None else 0.4,
-      signal_to_noise=3.0 if ct_value is not None and ct_value < 40 else 1.0,
-      amplification_efficiency=0.95 if ct_value is not None else 0.5,
+      quality_score=_parse_optional_float(row.get(quality_col) if quality_col else None),
+      signal_to_noise=_parse_optional_float(row.get(snr_col) if snr_col else None),
+      amplification_efficiency=_parse_optional_float(
+        row.get(efficiency_col) if efficiency_col else None
+      ),
     )
 
     wells.append(
@@ -170,4 +207,11 @@ def wells_summary(wells: list[ImportedQpcrWell]) -> dict[str, Any]:
     "positive_control": sum(1 for w in wells if w.role == "positive_control"),
     "negative_control": sum(1 for w in wells if w.role == "negative_control"),
     "with_ct": sum(1 for w in wells if w.sample.ct_value is not None),
+    "with_raw_curve": sum(1 for w in wells if w.sample.curve_data is not None),
+    "with_measured_qc": sum(
+      1 for w in wells
+      if w.sample.quality_score is not None
+      or w.sample.signal_to_noise is not None
+      or w.sample.amplification_efficiency is not None
+    ),
   }
