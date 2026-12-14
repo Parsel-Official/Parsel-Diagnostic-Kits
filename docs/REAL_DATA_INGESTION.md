@@ -35,6 +35,18 @@ For every real run, retain the original file unchanged and record, outside the m
 
 Do not use sample, patient, plate or instrument identifiers as model predictors. Use them for grouping, traceability and independent holdout design only. De-identify or pseudonymize identifiers before they enter the project repository.
 
+## API import provenance manifest
+
+The `POST /api/v1/import/qpcr` endpoint records an append-only `qpcr.imported` audit event containing:
+
+- original upload filename and byte size;
+- SHA-256 of the exact uploaded bytes;
+- application/parser version and selected parser family (CSV or RDML);
+- batch and calibration lot;
+- optional device ID, instrument model, laboratory ID, operator code, assay ID, run ID and reference method.
+
+The device ID is also copied to each imported sample record when supplied. The remaining provenance fields are retained in the hash-chained audit detail and are not added to model features. Optional fields are not proof of completeness: a run must not qualify for validation evidence until the laboratory completes and reviews the required provenance and reference-result record. The original source file must still be retained in controlled storage; the audit hash establishes file identity, not file retention.
+
 ## Dataset-specific boundaries
 
 - qPCR-amp-call provides raw TaqMan Array Card fluorescence and manual amplification labels. Its `truth` label means amplification, not disease status. It is suitable for analytical software development and card-grouped benchmarking, not independent clinical validation.
