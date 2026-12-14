@@ -62,3 +62,26 @@ def test_missing_sample_and_well_identifiers_are_rejected():
 
   with pytest.raises(ValueError, match="Sample or Well column"):
     parse_qpcr_csv(content)
+
+
+def test_wide_cycle_columns_are_reconstructed_in_numeric_order():
+  headers = ["Sample ID", "Well"] + [f"Cycle {i}" for i in range(1, 11)]
+  values = ["S-005", "E05"] + [str(i / 10) for i in range(1, 11)]
+  content = ",".join(headers) + "\n" + ",".join(values) + "\n"
+
+  sample = parse_qpcr_csv(content)[0].sample
+
+  assert sample.ct_value is None
+  assert sample.curve_data == pytest.approx([i / 10 for i in range(1, 11)])
+  assert sample.quality_score is None
+  assert sample.signal_to_noise is None
+  assert sample.amplification_efficiency is None
+
+
+def test_wide_cycle_columns_with_missing_measurement_are_not_zero_filled():
+  headers = ["Sample ID", "Well"] + [f"Cycle {i}" for i in range(1, 11)]
+  values = ["S-006", "F06"] + [str(i / 10) for i in range(1, 10)] + [""]
+  content = ",".join(headers) + "\n" + ",".join(values) + "\n"
+
+  with pytest.raises(ValueError, match="neither a valid Ct/Cq value nor a parseable raw curve"):
+    parse_qpcr_csv(content)
