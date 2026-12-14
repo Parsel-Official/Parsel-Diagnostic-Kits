@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import xml.etree.ElementTree as ET
 from typing import Any
 
@@ -93,22 +94,27 @@ def _extract_curve(react: ET.Element) -> list[float] | None:
     fluor = None
     for child in el:
       name = _local(child.tag).lower()
-      if name in {"cyc", "cycle"}:
+      raw = _text(child)
+      if name in {"cyc", "cycle"} and raw is not None:
         try:
-          cyc = float((_text(child) or "0").replace(",", "."))
+          cyc = float(raw.replace(",", "."))
         except ValueError:
-          pass
-      if name in {"fluor", "fluorescence", "tmp"}:
+          return None
+      if name in {"fluor", "fluorescence", "tmp"} and raw is not None:
         try:
-          fluor = float((_text(child) or "0").replace(",", "."))
+          fluor = float(raw.replace(",", "."))
         except ValueError:
-          pass
-    if cyc is not None and fluor is not None:
-      points.append((cyc, fluor))
+          return None
+    # Never turn absent or malformed instrument measurements into zero.
+    if cyc is None or fluor is None or not math.isfinite(cyc) or not math.isfinite(fluor):
+      return None
+    points.append((cyc, fluor))
   if not points:
     return None
   points.sort(key=lambda p: p[0])
-  return [p[1] for p in points]
+  if len({cycle for cycle, _ in points}) != len(points):
+    return None
+  return [fluor for _, fluor in points]
 
 
 def parse_qpcr_rdml(
