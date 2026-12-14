@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from sqlalchemy.orm import Session
 
 from parsel_diagnostics.api.deps import CurrentUser, require_permission
+from parsel_diagnostics.core.config import get_settings
 from parsel_diagnostics.core.database import get_db
 from parsel_diagnostics.core.rbac import Permission
 from parsel_diagnostics.core.storage import StorageService
@@ -17,6 +18,19 @@ from parsel_diagnostics.services.audit_trail import AuditTrailService
 from parsel_diagnostics.services.sample_service import SampleService
 
 router = APIRouter(prefix="/import")
+
+
+async def read_qpcr_upload(file: UploadFile, max_bytes: int) -> bytes:
+  """Read at most max_bytes + 1 to reject oversized uploads before parsing/archive."""
+  if max_bytes < 1:
+    raise ValueError("max_bytes must be greater than zero")
+  content = await file.read(max_bytes + 1)
+  if len(content) > max_bytes:
+    raise HTTPException(
+      status_code=413,
+      detail=f"Upload exceeds the configured {max_bytes}-byte limit",
+    )
+  return content
 
 
 def archive_qpcr_source(content: bytes, fmt: str) -> str:
@@ -46,7 +60,7 @@ async def import_qpcr_file(
   user: CurrentUser = Depends(require_permission(Permission.SAMPLES_WRITE)),
 ) -> QpcrImportResponse:
   """Upload qPCR instrument output — CSV or RDML format."""
-  content = await file.read()
+  content = await read_qpcr_upload(file, get_settings().qpcr_max_upload_bytes)
   if not content:
     raise HTTPException(status_code=400, detail="The file is empty")
 
