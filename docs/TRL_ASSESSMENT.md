@@ -47,3 +47,18 @@ Regression tests: `tests/test_curve_validation.py`.
 3. Close items 3–6; get criteria reviewed by someone independent.
 
 Reproduce: `python scripts/trl5_validation.py` (≈1 min, writes `docs/evidence/`).
+
+
+## Subsequent software-side TRL work — 2026-12-14
+
+The CSV ingestion boundary was hardened to reduce false evidence during real-data onboarding:
+
+- Supports Ct/Cq summary rows, vector-valued raw fluorescence, and numbered cycle columns (10 or more).
+- Accepts curve-only rows without requiring a precomputed Ct.
+- Does not synthesize quality score, signal-to-noise, or amplification efficiency from Ct; absent measurements remain null.
+- Rejects rows with neither a valid Ct nor a complete parseable raw curve; incomplete cycle vectors are not zero-filled.
+- Added regression tests and documented provenance / reference-label requirements in `docs/REAL_DATA_INGESTION.md`.
+
+**Verification status:** the changes are committed to `development`. GitHub Actions has not returned a workflow run or status check for the new commits in the current review, so these tests are not yet reported as CI-passing. Vendor-export compatibility is also not established merely by unit tests.
+
+**TRL effect:** this improves software readiness and the integrity of incoming evidence. It does not close the real-laboratory validation gap. Whole-product TRL 5 remains unsubstantiated until reference-confirmed data from the intended laboratory workflow, real instrument integration, and the remaining system-level gates are completed.
