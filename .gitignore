@@ -50,6 +50,7 @@ minio_data/
 Thumbs.db
 
 # Runtime artifacts
+artifacts/
 data/uploads/
 data/offline/*.db
 !data/offline/.gitkeep
