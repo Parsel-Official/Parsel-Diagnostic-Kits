@@ -163,9 +163,7 @@ def test_lis_export_roundtrip(db_session):
   assert resource["resourceType"] == "DiagnosticReport"
 
 
-def test_validation_protocol_run_and_sign(db_session):
-  path = Path("data/pilot/pilot_qpcr.csv")
-  assert path.exists()
+def test_validation_protocol_blocks_resubstitution_and_prevents_signing(db_session):
   service = ClinicalValidationService(db_session)
   row = service.create(
     ClinicalValidationCreate(
@@ -173,7 +171,7 @@ def test_validation_protocol_run_and_sign(db_session):
       build_series="BUILD-2026-01",
       lot_number="LOT-PILOT-A",
       batch_id="BATCH-P1",
-      data_path=str(path),
+      data_path="data/pilot/pilot_qpcr.csv",
       min_sensitivity=0.5,
       min_specificity=0.5,
       min_roc_auc=0.5,
@@ -183,16 +181,18 @@ def test_validation_protocol_run_and_sign(db_session):
     actor_role="admin",
   )
   ran = service.run(row.protocol_id, actor_email="admin@lab.local", actor_role="admin")
-  assert ran.passed is True
-  assert ran.status == "passed"
-  signed = service.sign(
-    row.protocol_id,
-    ClinicalValidationSignRequest(note="accepted"),
-    actor_id="u1",
-    actor_email="sup@lab.local",
-    actor_role="supervisor",
-  )
-  assert signed.status == "signed"
+  assert ran.passed is False
+  assert ran.status == "blocked"
+  assert "same dataset" in ran.failure_reason
+
+  with pytest.raises(Exception, match="Only independently validated"):
+    service.sign(
+      row.protocol_id,
+      ClinicalValidationSignRequest(note="attempted sign"),
+      actor_id="u1",
+      actor_email="sup@lab.local",
+      actor_role="supervisor",
+    )
 
 
 def test_change_control_requires_signed_protocol_for_high_risk(db_session):
