@@ -41,11 +41,12 @@ The `POST /api/v1/import/qpcr` endpoint records an append-only `qpcr.imported` a
 
 - original upload filename and byte size;
 - SHA-256 of the exact uploaded bytes;
+- content-addressed raw-file storage URI returned by the configured S3/MinIO storage service (or local fallback path if object storage is unavailable);
 - application/parser version and selected parser family (CSV or RDML);
 - batch and calibration lot;
 - optional device ID, instrument model, laboratory ID, operator code, assay ID, run ID and reference method.
 
-The device ID is also copied to each imported sample record when supplied. The remaining provenance fields are retained in the hash-chained audit detail and are not added to model features. Optional fields are not proof of completeness: a run must not qualify for validation evidence until the laboratory completes and reviews the required provenance and reference-result record. The original source file must still be retained in controlled storage; the audit hash establishes file identity, not file retention.
+The device ID is also copied to each imported sample record when supplied. The remaining provenance fields are retained in the hash-chained audit detail and are not added to model features. Optional fields are not proof of completeness: a run must not qualify for validation evidence until the laboratory completes and reviews the required provenance and reference-result record. The import endpoint now archives the exact uploaded bytes under `qpcr-imports/{sha256-prefix}/{sha256}.{csv|rdml}` and records the returned storage URI in the audit event. The content-addressed key makes identical uploads address the same object; it does not itself enforce immutability. Production deployment must verify S3/MinIO access controls, encryption, versioning/object-lock or equivalent retention controls, backup/restore, and governance. The storage service has a local-disk fallback; that fallback must be disabled or explicitly approved for production environments handling sensitive laboratory data.
 
 ## Dataset-specific boundaries
 
