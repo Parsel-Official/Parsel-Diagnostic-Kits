@@ -8,7 +8,6 @@ adapter before model fitting.
 from __future__ import annotations
 
 import argparse
-import csv
 import json
 import zipfile
 from pathlib import Path
@@ -30,8 +29,8 @@ KEY_HINTS = (
 def inspect_csv(archive: Path, member: str, sample_rows: int) -> dict[str, Any]:
     with zipfile.ZipFile(archive) as zf, zf.open(member) as stream:
         sample = pd.read_csv(stream, nrows=sample_rows, low_memory=False)
-    with zipfile.ZipFile(archive) as zf:
         info = zf.getinfo(member)
+    sample_head = sample.head(3)
     return {
         "archive": archive.name,
         "member": member,
@@ -43,7 +42,7 @@ def inspect_csv(archive: Path, member: str, sample_rows: int) -> dict[str, Any]:
             if any(hint in str(c).casefold() for hint in KEY_HINTS)
         ],
         "dtypes": {str(k): str(v) for k, v in sample.dtypes.items()},
-        "sample": sample.head(3).where(pd.notna(sample.head(3)), None).to_dict(orient="records"),
+        "sample": sample_head.where(pd.notna(sample_head), None).to_dict(orient="records"),
     }
 
 
@@ -88,7 +87,9 @@ def main() -> None:
         "as predictors."
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(report, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
+    args.output.write_text(
+        json.dumps(report, indent=2, ensure_ascii=False, default=str), encoding="utf-8"
+    )
     print(json.dumps({
         "archives_seen": len(report["archives"]),
         "tabular_files_seen": len(report["csv_files"]),
