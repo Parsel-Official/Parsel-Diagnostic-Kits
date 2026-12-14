@@ -80,6 +80,10 @@ def main() -> None:
     ]
     changed_files = 0
     for path in candidates:
+        # GitHub App tokens may not be allowed to push workflow-file changes.
+        # Keep Actions definitions untouched; update ordinary project files only.
+        if path.relative_to(ROOT).as_posix().startswith(".github/workflows/"):
+            continue
         try:
             original = path.read_text(encoding="utf-8")
         except (UnicodeDecodeError, OSError):
