@@ -1,6 +1,7 @@
 """Tests for the isolated HIV standard-dilution inference module."""
 
 import hashlib
+import json
 
 import numpy as np
 import pandas as pd
@@ -88,3 +89,24 @@ def test_hiv_standard_predictor_requires_full_sha256(tmp_path):
 
   with pytest.raises(hiv_dilution.HIVStandardModelError, match="64-character"):
     hiv_dilution.HIVStandardPredictor(model_path, "short")
+
+
+
+def test_hiv_standard_predictor_loads_from_training_manifest(tmp_path, monkeypatch):
+  model_path = tmp_path / "model.joblib"
+  model_path.write_bytes(b"manifest-pinned-model")
+  digest = hashlib.sha256(model_path.read_bytes()).hexdigest()
+  manifest_path = tmp_path / "manifest.json"
+  manifest_path.write_text(
+    json.dumps({
+      "task": "research-only regression of log10(conc_given) for standard dilution samples",
+      "model_file": "model.joblib",
+      "model_sha256": digest,
+    }),
+    encoding="utf-8",
+  )
+  monkeypatch.setattr(hiv_dilution.joblib, "load", lambda _: FakeStandardModel())
+
+  predictor = hiv_dilution.HIVStandardPredictor.from_manifest(manifest_path)
+
+  assert predictor.predict(_valid_records()).loc[0, "predicted_log10_conc"] == -2.5
