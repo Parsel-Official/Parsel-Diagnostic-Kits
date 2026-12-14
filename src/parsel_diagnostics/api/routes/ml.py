@@ -13,7 +13,6 @@ from parsel_diagnostics.core.config import get_settings
 from parsel_diagnostics.core.rbac import Permission
 from parsel_diagnostics.ml.classifier import DiagnosticPredictor, train_classifier
 from parsel_diagnostics.ml.evaluation import evaluate_model
-from parsel_diagnostics.ml.features import build_model, prepare_features
 from parsel_diagnostics.ml.registry import ModelRegistry, RegistryError
 from parsel_diagnostics.schemas import (
   IVDEvaluationResult,
@@ -134,10 +133,7 @@ def evaluate_model_endpoint(
   _require_exploratory_evaluation()
   path = _resolve_dataset_path(body.data_path)
   df = pd.read_csv(path)
-  X, y, _ = prepare_features(df)
-  model = build_model()
-  model.fit(X, y)
-  return evaluate_model(df, model=model)
+  return evaluate_model(df)
 
 
 @router.post("/evaluate-pilot", response_model=IVDEvaluationResult)
@@ -153,10 +149,7 @@ def evaluate_pilot_endpoint(
   df = pd.read_csv(path)
   if "True_Status" not in df.columns:
     raise HTTPException(status_code=400, detail="The True_Status column is required in the pilot data")
-  X, y, _ = prepare_features(df)
-  model = build_model()
-  model.fit(X, y)
-  return evaluate_model(df, model=model)
+  return evaluate_model(df)
 
 
 @router.get("/registry", response_model=ModelRegistryResponse)
