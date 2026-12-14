@@ -1,9 +1,18 @@
 #!/usr/bin/env python3
 """Train Random Forest qPCR truth and Ct models. Research use only."""
 from __future__ import annotations
-import argparse, hashlib, io, json, platform, zipfile, warnings
+import argparse
+import hashlib
+import io
+import json
+import platform
+import zipfile
+import warnings
 from pathlib import Path
-import joblib, numpy as np, pandas as pd, sklearn
+import joblib
+import numpy as np
+import pandas as pd
+import sklearn
 from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
 from sklearn.impute import SimpleImputer
 from sklearn.metrics import (accuracy_score, average_precision_score, balanced_accuracy_score,
