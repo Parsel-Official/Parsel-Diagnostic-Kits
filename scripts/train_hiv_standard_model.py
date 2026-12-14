@@ -140,6 +140,7 @@ def write_outputs(
         "archive": archive_path.name,
         "source_url": "https://doi.org/10.7910/DVN/0QQNPF",
         "source_hashes": source_hashes,
+        "model_file": model_path.name,
         "model_sha256": hashlib.sha256(model_path.read_bytes()).hexdigest(),
         "environment": {
             "python": platform.python_version(),
