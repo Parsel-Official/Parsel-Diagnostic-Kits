@@ -7,6 +7,7 @@ It accepts only rows explicitly identified as standard dilutions (type=std).
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 from pathlib import Path
 
@@ -48,6 +49,26 @@ class HIVStandardPredictor:
     model_features = getattr(self.model, "n_features_in_", len(HIV_STANDARD_FEATURES))
     if model_features != len(HIV_STANDARD_FEATURES):
       raise HIVStandardModelError("Model feature count does not match the HIV standard schema")
+
+  @classmethod
+  def from_manifest(cls, manifest_path: Path) -> "HIVStandardPredictor":
+    """Load the trained artifact using the SHA-256 recorded by its training manifest."""
+    manifest_file = Path(manifest_path).resolve()
+    if not manifest_file.is_file():
+      raise HIVStandardModelError("HIV standard-dilution model manifest is missing")
+    try:
+      manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
+      model_file = manifest.get("model_file", "model.joblib")
+      model_path = (manifest_file.parent / model_file).resolve()
+      if not model_path.is_relative_to(manifest_file.parent):
+        raise HIVStandardModelError("Model artifact path must remain inside the manifest directory")
+      if "standard dilution" not in str(manifest.get("task", "")).casefold():
+        raise HIVStandardModelError("Manifest task is not an HIV standard-dilution model")
+      return cls(model_path, manifest["model_sha256"])
+    except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+      if isinstance(exc, HIVStandardModelError):
+        raise
+      raise HIVStandardModelError("HIV model manifest is incomplete or invalid") from exc
 
   def predict(self, records: pd.DataFrame) -> pd.DataFrame:
     """Return research estimates for standard rows; reject patient/unknown/NTC rows."""
