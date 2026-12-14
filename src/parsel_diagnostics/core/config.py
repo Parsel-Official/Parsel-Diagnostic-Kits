@@ -22,7 +22,7 @@ class Settings(BaseSettings):
 
     # Auth / Security
     auth_enabled: bool = False
-    secret_key: str = "dev-secret-change-me-barekat-diagnostics"
+    secret_key: str = "dev-secret-change-me-parsel-diagnostics"
     access_token_expire_minutes: int = 480
     audit_retention_years: int = 7
 
