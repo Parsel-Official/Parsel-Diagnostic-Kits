@@ -44,7 +44,11 @@ class StorageService:
         ExtraArgs={"ContentType": content_type},
       )
       return f"s3://{self.bucket}/{object_key}"
-    except Exception:
+    except Exception as exc:
+      # A production import may contain sensitive laboratory data. Never silently
+      # downgrade its retention destination to an application-local filesystem.
+      if get_settings().app_env == "production":
+        raise RuntimeError("Object storage upload failed; local fallback is disabled in production") from exc
       local_path = Path("data/uploads") / object_key
       local_path.parent.mkdir(parents=True, exist_ok=True)
       local_path.write_bytes(data)
