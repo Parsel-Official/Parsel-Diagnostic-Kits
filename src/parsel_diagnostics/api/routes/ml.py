@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from parsel_diagnostics.api.deps import CurrentUser, require_permission
 from parsel_diagnostics.core.database import get_db
+from parsel_diagnostics.core.config import get_settings
 from parsel_diagnostics.core.rbac import Permission
 from parsel_diagnostics.ml.classifier import DiagnosticPredictor, train_classifier
 from parsel_diagnostics.ml.evaluation import evaluate_model
@@ -75,6 +76,26 @@ def _registry_response(registry: ModelRegistry) -> ModelRegistryResponse:
   )
 
 
+def _resolve_dataset_path(data_path: str) -> Path:
+  """Resolve dataset files only from the application data directory."""
+  data_root = Path("data").resolve()
+  path = Path(data_path).resolve()
+  if not path.is_relative_to(data_root):
+    raise HTTPException(status_code=400, detail="Dataset path must be inside the application data directory")
+  if not path.is_file():
+    raise HTTPException(status_code=404, detail="Dataset file not found")
+  return path
+
+
+def _require_exploratory_evaluation() -> None:
+  """Prevent resubstitution evaluation endpoints from being used in production."""
+  if get_settings().app_env == "production":
+    raise HTTPException(
+      status_code=409,
+      detail="Exploratory same-dataset evaluation is disabled in production; use the independent validation workflow",
+    )
+
+
 def _actor(user: CurrentUser) -> dict:
   return {"actor_id": str(user.id), "actor_email": user.email, "actor_role": user.role}
 
@@ -86,9 +107,7 @@ def train_model_endpoint(
   user: CurrentUser = Depends(require_permission(Permission.ML_MANAGE)),
 ) -> TrainingMetrics:
   """Train the model — staging recording; direct promote only if production is not locked."""
-  path = Path(body.data_path)
-  if not path.exists():
-    raise HTTPException(status_code=404, detail=f"Data file not found: {path}")
+  path = _resolve_dataset_path(body.data_path)
   df = pd.read_csv(path)
   try:
     _, metrics = train_classifier(df, version=body.version, promote=body.promote)
@@ -112,9 +131,8 @@ def evaluate_model_endpoint(
   user: CurrentUser = Depends(require_permission(Permission.ML_MANAGE)),
 ) -> IVDEvaluationResult:
   _ = user
-  path = Path(body.data_path)
-  if not path.exists():
-    raise HTTPException(status_code=404, detail=f"Data file not found: {path}")
+  _require_exploratory_evaluation()
+  path = _resolve_dataset_path(body.data_path)
   df = pd.read_csv(path)
   X, y, _ = prepare_features(df)
   model = build_model()
@@ -130,9 +148,8 @@ def evaluate_pilot_endpoint(
   from parsel_diagnostics.core.config import get_settings
 
   _ = user
-  path = Path((body.data_path if body else None) or get_settings().pilot_data_path)
-  if not path.exists():
-    raise HTTPException(status_code=404, detail=f"Pilot file not found: {path}")
+  _require_exploratory_evaluation()
+  path = _resolve_dataset_path((body.data_path if body else None) or get_settings().pilot_data_path)
   df = pd.read_csv(path)
   if "True_Status" not in df.columns:
     raise HTTPException(status_code=400, detail="The True_Status column is required in the pilot data")
