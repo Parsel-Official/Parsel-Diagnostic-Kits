@@ -16,4 +16,4 @@ COPY alembic.ini .
 ENV PYTHONPATH=/app/src
 EXPOSE 8000
 
-CMD ["uvicorn", "barekat_diagnostics.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "parsel_diagnostics.api.main:app", "--host", "0.0.0.0", "--port", "8000"]

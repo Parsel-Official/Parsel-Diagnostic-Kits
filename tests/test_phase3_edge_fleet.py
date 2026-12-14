@@ -8,10 +8,10 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from barekat_diagnostics.core.database import Base
-from barekat_diagnostics.edge.bundle import verify_bundle_signature
-from barekat_diagnostics.edge.offline_store import OfflineStore
-from barekat_diagnostics.schemas import (
+from parsel_diagnostics.core.database import Base
+from parsel_diagnostics.edge.bundle import verify_bundle_signature
+from parsel_diagnostics.edge.offline_store import OfflineStore
+from parsel_diagnostics.schemas import (
   CenterCreate,
   ClinicalMetricsSchema,
   DiagnosisReport,
@@ -19,20 +19,20 @@ from barekat_diagnostics.schemas import (
   SampleInput,
   TenantCreate,
 )
-from barekat_diagnostics.services.diagnosis_service import DiagnosisService
-from barekat_diagnostics.services.fleet_service import FleetService
-from barekat_diagnostics.services.tenant_service import TenantService
+from parsel_diagnostics.services.diagnosis_service import DiagnosisService
+from parsel_diagnostics.services.fleet_service import FleetService
+from parsel_diagnostics.services.tenant_service import TenantService
 
 
 @pytest.fixture()
 def db_session():
   engine = create_engine("sqlite:///:memory:")
-  import barekat_diagnostics.models.audit  # noqa: F401
-  import barekat_diagnostics.models.fleet  # noqa: F401
-  import barekat_diagnostics.models.lis  # noqa: F401
-  import barekat_diagnostics.models.quality  # noqa: F401
-  import barekat_diagnostics.models.sample  # noqa: F401
-  import barekat_diagnostics.models.user  # noqa: F401
+  import parsel_diagnostics.models.audit  # noqa: F401
+  import parsel_diagnostics.models.fleet  # noqa: F401
+  import parsel_diagnostics.models.lis  # noqa: F401
+  import parsel_diagnostics.models.quality  # noqa: F401
+  import parsel_diagnostics.models.sample  # noqa: F401
+  import parsel_diagnostics.models.user  # noqa: F401
 
   Base.metadata.create_all(engine)
   Session = sessionmaker(bind=engine)
@@ -118,7 +118,7 @@ def test_sync_conflict_client_wins(db_session):
     conflict_policy="client_wins",
   )
   assert updated["resolution"] == "client_wins"
-  from barekat_diagnostics.models.sample import Diagnosis
+  from parsel_diagnostics.models.sample import Diagnosis
 
   row = db_session.query(Diagnosis).filter(Diagnosis.client_report_id == "CRPT-CW").first()
   assert row is not None
@@ -133,7 +133,7 @@ def test_multi_tenant_aggregates(db_session):
   )
   tenants.create_center(CenterCreate(center_id="C2", tenant_id="T1", name="Lab South"))
 
-  from barekat_diagnostics.models.sample import Diagnosis, Sample
+  from parsel_diagnostics.models.sample import Diagnosis, Sample
 
   db_session.add(Sample(sample_id="S1", kit_type="qpcr", center_id="C1", tenant_id="T1"))
   db_session.add(Sample(sample_id="S2", kit_type="qpcr", center_id="C1", tenant_id="T1"))
@@ -187,7 +187,7 @@ def test_fleet_device_register_and_manifest_empty(db_session):
 
 
 def test_bundle_signature_roundtrip():
-  from barekat_diagnostics.edge.bundle import _sign
+  from parsel_diagnostics.edge.bundle import _sign
 
   checksum = "abc123"
   secret = "edge-bundle-dev-secret"
@@ -197,7 +197,7 @@ def test_bundle_signature_roundtrip():
 
 
 def test_edge_latency_config():
-  from barekat_diagnostics.core.config import get_settings
+  from parsel_diagnostics.core.config import get_settings
 
   s = get_settings()
   assert s.edge_latency_sla_ms == 100.0

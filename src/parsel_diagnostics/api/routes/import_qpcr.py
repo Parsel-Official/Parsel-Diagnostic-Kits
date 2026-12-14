@@ -1,0 +1,108 @@
+"""qPCR instrument output import API (CSV / RDML)."""
+
+import hashlib
+
+from parsel_diagnostics import __version__
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from sqlalchemy.orm import Session
+
+from parsel_diagnostics.api.deps import CurrentUser, require_permission
+from parsel_diagnostics.core.database import get_db
+from parsel_diagnostics.core.rbac import Permission
+from parsel_diagnostics.importers.qpcr_csv import parse_qpcr_csv, wells_summary
+from parsel_diagnostics.importers.qpcr_rdml import parse_qpcr_rdml
+from parsel_diagnostics.schemas import QpcrImportResponse
+from parsel_diagnostics.services.audit_trail import AuditTrailService
+from parsel_diagnostics.services.sample_service import SampleService
+
+router = APIRouter(prefix="/import")
+
+
+@router.post("/qpcr", response_model=QpcrImportResponse, status_code=201)
+async def import_qpcr_file(
+  file: UploadFile = File(...),
+  format: str = Form("auto"),
+  calibration_lot: str | None = Form(None),
+  batch_id: str | None = Form(None),
+  device_id: str | None = Form(None),
+  instrument_model: str | None = Form(None),
+  lab_id: str | None = Form(None),
+  operator_code: str | None = Form(None),
+  assay_id: str | None = Form(None),
+  run_id: str | None = Form(None),
+  reference_method: str | None = Form(None),
+  persist: bool = Form(True),
+  db: Session = Depends(get_db),
+  user: CurrentUser = Depends(require_permission(Permission.SAMPLES_WRITE)),
+) -> QpcrImportResponse:
+  """Upload qPCR instrument output — CSV or RDML format."""
+  content = await file.read()
+  if not content:
+    raise HTTPException(status_code=400, detail="The file is empty")
+
+  original_filename = file.filename or "unnamed"
+  filename = original_filename.lower()
+  source_sha256 = hashlib.sha256(content).hexdigest()
+  fmt = format.lower().strip()
+  if fmt == "auto":
+    if filename.endswith(".rdml") or filename.endswith(".xml"):
+      fmt = "rdml"
+    else:
+      fmt = "csv"
+
+  try:
+    if fmt == "rdml":
+      wells = parse_qpcr_rdml(content, calibration_lot=calibration_lot)
+    elif fmt == "csv":
+      wells = parse_qpcr_csv(content, calibration_lot=calibration_lot)
+    else:
+      raise HTTPException(status_code=400, detail="The format must be csv or rdml")
+  except ValueError as exc:
+    raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+  sample_service = SampleService(db)
+  saved = []
+  for well in wells:
+    well.sample.batch_id = batch_id
+    well.sample.device_id = device_id or well.sample.device_id
+    well.sample.sample_role = well.role
+    well.sample.calibration_lot = calibration_lot or well.sample.calibration_lot
+    if persist:
+      record = sample_service.create_sample(well.sample, curve_data=well.sample.curve_data)
+      saved.append(sample_service.to_response(record))
+
+  AuditTrailService(db).log(
+    "qpcr.imported",
+    actor_id=str(user.id),
+    actor_email=user.email,
+    actor_role=user.role,
+    resource_type="import",
+    resource_id=batch_id or filename or "qpcr",
+    detail={
+      "format": fmt,
+      "filename": original_filename,
+      "file_size_bytes": len(content),
+      "file_sha256": source_sha256,
+      "application_version": __version__,
+      "parser": "qpcr_rdml" if fmt == "rdml" else "qpcr_csv",
+      "parser_version": __version__,
+      "device_id": device_id,
+      "instrument_model": instrument_model,
+      "lab_id": lab_id,
+      "operator_code": operator_code,
+      "assay_id": assay_id,
+      "run_id": run_id,
+      "reference_method": reference_method,
+      "imported": len(wells),
+      "batch_id": batch_id,
+      "calibration_lot": calibration_lot,
+    },
+  )
+
+  return QpcrImportResponse(
+    imported=len(wells),
+    batch_id=batch_id,
+    summary=wells_summary(wells),
+    samples=saved,
+    wells=wells if not persist else [],
+  )

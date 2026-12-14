@@ -2,14 +2,14 @@
 
 from pathlib import Path
 
-from barekat_diagnostics.ml.registry import ModelRegistry, dataset_hash
-from barekat_diagnostics.data.synthetic import generate_diagnostic_kit_data
+from parsel_diagnostics.ml.registry import ModelRegistry, dataset_hash
+from parsel_diagnostics.data.synthetic import generate_diagnostic_kit_data
 
 
 def test_ab_test_routing(tmp_path: Path):
   registry = ModelRegistry(production_version="v1")
   registry.versions["v1"] = type(registry.versions)  # noqa — set properly below
-  from barekat_diagnostics.ml.registry import ModelVersionInfo
+  from parsel_diagnostics.ml.registry import ModelVersionInfo
 
   registry.versions["v1"] = ModelVersionInfo(
     version="v1", file="v1.pkl", algorithm="rf", features=[], metrics={"sensitivity": 0.9},
@@ -30,10 +30,10 @@ def test_ab_test_routing(tmp_path: Path):
 
 
 def test_quality_gate_blocks_degraded_model(tmp_path: Path):
-  from barekat_diagnostics.core.config import Settings
+  from parsel_diagnostics.core.config import Settings
 
   registry = ModelRegistry(production_version="v1")
-  from barekat_diagnostics.ml.registry import ModelVersionInfo
+  from parsel_diagnostics.ml.registry import ModelVersionInfo
 
   registry.versions["v1"] = ModelVersionInfo(
     version="v1", file="v1.pkl", algorithm="rf", features=[],

@@ -43,7 +43,7 @@
   ],
   "prohibited_interpretation": [
     "truth is not a disease diagnosis",
-    "paper-level performance is not a Barekat model result"
+    "paper-level performance is not a Parsel model result"
   ],
   "split_policy": "Group by card/run; do not split wells from one card across train and test.",
   "retrieval": "scripts/download_public_datasets.py"

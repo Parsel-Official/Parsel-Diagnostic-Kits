@@ -3,9 +3,9 @@
 import pandas as pd
 import pytest
 
-from barekat_diagnostics.data.synthetic import generate_diagnostic_kit_data
-from barekat_diagnostics.ml.evaluation import _metric_with_ci, evaluate_model
-from barekat_diagnostics.ml.features import build_model, prepare_features
+from parsel_diagnostics.data.synthetic import generate_diagnostic_kit_data
+from parsel_diagnostics.ml.evaluation import _metric_with_ci, evaluate_model
+from parsel_diagnostics.ml.features import build_model, prepare_features
 
 
 def test_wilson_interval_does_not_change_point_estimate():

@@ -1,4 +1,4 @@
-# barekat-Diagnostic-Kits
+# Parsel-Diagnostic-Kits
 
 Goal: develop intelligent software for analyzing raw diagnostic kit data (such as qPCR, sequencing or spectroscopy data) for accurate and rapid disease diagnosis.
 
@@ -52,7 +52,7 @@ docker compose up -d
 alembic upgrade head
 python scripts/generate_data.py --samples 800
 python scripts/train_model.py
-uvicorn barekat_diagnostics.api.main:app --reload
+uvicorn parsel_diagnostics.api.main:app --reload
 ```
 
 Or with the Makefile:
@@ -115,7 +115,7 @@ pytest tests/test_phase4_advanced_dss.py -q
 ## Project Structure
 
 ```
-├── src/barekat_diagnostics/   # main code
+├── src/parsel_diagnostics/   # main code
 │   ├── api/                     # FastAPI
 │   ├── pipeline/                # QC, preprocessing, feature extraction
 │   ├── ml/                      # ML models

@@ -28,7 +28,7 @@ pip install -e ".[dev]"
 alembic upgrade head
 python scripts/generate_data.py --samples 800
 python scripts/train_model.py
-uvicorn barekat_diagnostics.api.main:app --reload
+uvicorn parsel_diagnostics.api.main:app --reload
 ```
 
 - API Docs: http://localhost:8000/docs
@@ -111,7 +111,7 @@ Raw Sensor Data → Preprocessing → Feature Extraction → QC → ML Classific
 ```
 ├── docker-compose.yml       # infrastructure services
 ├── Dockerfile               # API/Worker image
-├── src/barekat_diagnostics/ # main code
+├── src/parsel_diagnostics/ # main code
 │   ├── api/                 # FastAPI endpoints
 │   ├── core/                # settings and database
 │   ├── data/                # synthetic data generation

@@ -1,5 +1,5 @@
 [project]
-name = "barekat-diagnostics"
+name = "parsel-diagnostics"
 version = "0.1.0"
 description = "Intelligent platform for analyzing diagnostic kit data (qPCR, ELISA, spectroscopy)"
 readme = "README.md"

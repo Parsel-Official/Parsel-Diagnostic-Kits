@@ -96,21 +96,21 @@ def main() -> int:
   os.environ["MODEL_PATH"] = sandbox  # never touch the repository's own registry
   os.environ["AUTH_ENABLED"] = "false"
 
-  from barekat_diagnostics.core.config import get_settings
+  from parsel_diagnostics.core.config import get_settings
 
   get_settings.cache_clear()
 
-  from barekat_diagnostics.data.curves import (
+  from parsel_diagnostics.data.curves import (
     DEVICES, HELDOUT_DEVICE, LOTS, TRAIN_DEVICES, DeviceProfile, generate_curve_dataset,
   )
-  from barekat_diagnostics.ml.classifier import DiagnosticPredictor
-  from barekat_diagnostics.ml.curve_model import (
+  from parsel_diagnostics.ml.classifier import DiagnosticPredictor
+  from parsel_diagnostics.ml.curve_model import (
     CURVE_FEATURES, build_curve_model, curves_to_features, train_curve_classifier,
   )
-  from barekat_diagnostics.ml.registry import ModelRegistry
-  from barekat_diagnostics.pipeline.feature_extraction import analyze_curve
-  from barekat_diagnostics.pipeline.runner import process_sample
-  from barekat_diagnostics.schemas import SampleInput
+  from parsel_diagnostics.ml.registry import ModelRegistry
+  from parsel_diagnostics.pipeline.feature_extraction import analyze_curve
+  from parsel_diagnostics.pipeline.runner import process_sample
+  from parsel_diagnostics.schemas import SampleInput
 
   t_start = time.time()
   results: list[dict] = []
@@ -211,7 +211,7 @@ def main() -> int:
   base = DEVICES[HELDOUT_DEVICE]
   noisy[HELDOUT_DEVICE] = DeviceProfile(base.name, base.gain, base.offset, base.noise_sd * 2.0,
                                         base.ct_shift, base.drift * 2.0)
-  import barekat_diagnostics.data.curves as curves_mod
+  import parsel_diagnostics.data.curves as curves_mod
 
   original = dict(curves_mod.DEVICES)
   try:
@@ -279,7 +279,7 @@ def main() -> int:
   }), encoding="utf-8")
   child = (
     "import json,sys,numpy as np;from pathlib import Path;"
-    "from barekat_diagnostics.ml.onnx_export import EdgeOnnxPredictor,export_sklearn_to_onnx;"
+    "from parsel_diagnostics.ml.onnx_export import EdgeOnnxPredictor,export_sklearn_to_onnx;"
     "sb=Path(sys.argv[1]);d=json.loads((sb/'onnx_features.json').read_text());"
     "o=export_sklearn_to_onnx(sb/'diagnostic_classifier_curve-v1.pkl');p=EdgeOnnxPredictor(o);"
     "r=[p.predict(f) for f in d['rows']];"
@@ -316,7 +316,7 @@ def main() -> int:
     "environment": {"python": platform.python_version(), "platform": platform.platform(),
                     "numpy": np.__version__, "pandas": pd.__version__,
                     "runtime_seconds": round(time.time() - t_start, 1)},
-    "data_provenance": "SIMULATED (barekat_diagnostics.data.curves). No patient or instrument data.",
+    "data_provenance": "SIMULATED (parsel_diagnostics.data.curves). No patient or instrument data.",
     "criteria": CRITERIA,
     "results": results,
     "overall_pass": passed,

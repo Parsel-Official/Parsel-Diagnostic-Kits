@@ -1,4 +1,4 @@
-# TRL assessment — barekat-Diagnostic-Kits
+# TRL assessment — Parsel-Diagnostic-Kits
 
 Assessed 2026-10-08. Scale: NASA/EU TRL. Target: **TRL 5** — technology validated in a *relevant environment*.
 

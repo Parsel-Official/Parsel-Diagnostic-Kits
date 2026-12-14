@@ -2,7 +2,7 @@
 
 from fastapi.testclient import TestClient
 
-from barekat_diagnostics.api.main import create_app
+from parsel_diagnostics.api.main import create_app
 
 
 def test_liveness():

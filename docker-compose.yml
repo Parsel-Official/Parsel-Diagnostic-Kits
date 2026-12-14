@@ -15,7 +15,7 @@ services:
         condition: service_started
     volumes:
       - ./data:/data
-    command: uvicorn barekat_diagnostics.api.main:app --host 0.0.0.0 --port 8000 --reload
+    command: uvicorn parsel_diagnostics.api.main:app --host 0.0.0.0 --port 8000 --reload
 
   worker:
     build: .
@@ -31,7 +31,7 @@ services:
         condition: service_healthy
     volumes:
       - ./data:/data
-    command: celery -A barekat_diagnostics.tasks.celery_app worker --loglevel=info --concurrency=2
+    command: celery -A parsel_diagnostics.tasks.celery_app worker --loglevel=info --concurrency=2
 
   postgres:
     image: postgres:16-alpine

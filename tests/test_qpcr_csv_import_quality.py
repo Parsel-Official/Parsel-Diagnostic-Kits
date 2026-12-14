@@ -2,7 +2,7 @@
 
 import pytest
 
-from barekat_diagnostics.importers.qpcr_csv import parse_qpcr_csv, wells_summary
+from parsel_diagnostics.importers.qpcr_csv import parse_qpcr_csv, wells_summary
 
 
 def test_curve_only_export_is_accepted_without_ct_or_invented_qc():

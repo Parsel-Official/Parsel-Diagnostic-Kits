@@ -19,7 +19,7 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUTPUT = ROOT / "data" / "real"
-USER_AGENT = "Barekat-Diagnostic-Kits-research-data-ingestion/1.0"
+USER_AGENT = "Parsel-Diagnostic-Kits-research-data-ingestion/1.0"
 
 QPCR_FILES = {
     "raw_training.csv": {
