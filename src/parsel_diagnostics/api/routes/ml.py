@@ -176,6 +176,11 @@ def promote_version(
 ) -> ModelRegistryResponse:
   """Explicit promotion — if production is locked, force only with change control."""
   body = body or PromoteRequest()
+  if body.force:
+    raise HTTPException(
+      status_code=409,
+      detail="Forced promotion must be applied through an approved change-control request",
+    )
   registry = ModelRegistry.load()
   try:
     registry.promote(
