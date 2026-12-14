@@ -94,3 +94,23 @@ def test_rdml_incomplete_datapoint_is_not_zero_filled():
   assert well.sample.quality_score is None
   assert well.sample.signal_to_noise is None
   assert well.sample.amplification_efficiency is None
+
+
+def test_rdml_duplicate_cycle_numbers_do_not_produce_a_curve():
+  content = b"""<?xml version="1.0"?>
+  <rdml version="1.0">
+    <samples><sample id="S-RDML-005"><type>unkn</type></sample></samples>
+    <runs><run id="RUN-5">
+      <react id="E05">
+        <sample id="S-RDML-005" />
+        <data><tar id="TARGET-1"><adp><mdp>
+          <datapoint><cyc>1</cyc><fluor>0.10</fluor></datapoint>
+          <datapoint><cyc>1</cyc><fluor>0.20</fluor></datapoint>
+        </mdp></adp></tar></data>
+      </react>
+    </run></runs>
+  </rdml>"""
+
+  well = parse_qpcr_rdml(content)[0]
+
+  assert well.sample.curve_data is None
