@@ -58,5 +58,6 @@
     "amplification_classifier": "truth_xgboost_tuned.joblib",
     "ct_regressor": "ct_xgboost_tuned.joblib",
     "sha256": "generated_by_scripts/train_qpcr_xgboost_tuned.py_at_training_time"
-  }
+  },
+  "intended_use": "research_only_amplification_curve_analysis_and_ct_estimation"
 }
