@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Grouped-CV tuning and locked-holdout evaluation for qPCR XGBoost (research-only)."""
 import argparse
+import hashlib
 import io
 import json
+import platform
 import zipfile
 import warnings
+from datetime import datetime, timezone
 from pathlib import Path
 import joblib
 import numpy as np
@@ -109,8 +112,40 @@ def main():
     hold["probability"]=p; hold["prediction_threshold_0_5"]=(p>=.5).astype(int)
     hold["prediction_threshold_cv"]=(p>=threshold).astype(int)
     hold.to_csv(a.output/"holdout_predictions.csv",index=False)
-    joblib.dump(clf,a.output/"truth_xgboost_tuned.joblib",compress=3)
-    joblib.dump(reg,a.output/"ct_xgboost_tuned.joblib",compress=3)
+    classifier_path=a.output/"truth_xgboost_tuned.joblib"
+    regressor_path=a.output/"ct_xgboost_tuned.joblib"
+    joblib.dump(clf,classifier_path,compress=3)
+    joblib.dump(reg,regressor_path,compress=3)
+    manifest=dict(
+      generated_at=datetime.now(timezone.utc).isoformat(),
+      source_archive=a.archive.name,
+      source_archive_sha256=hashlib.sha256(a.archive.read_bytes()).hexdigest(),
+      model_artifacts=dict(
+        amplification_classifier=dict(
+          file=classifier_path.name,
+          sha256=hashlib.sha256(classifier_path.read_bytes()).hexdigest()),
+        ct_regressor=dict(
+          file=regressor_path.name,
+          sha256=hashlib.sha256(regressor_path.read_bytes()).hexdigest())),
+      features=C,
+      normalization="curve - min(curve) + 1",
+      classifier_threshold_default=0.50,
+      classifier_threshold_selected_on_training_oof=float(threshold),
+      split="GroupShuffleSplit(test_size=0.20, random_state=42), grouped by card",
+      training_validation="3-fold GroupKFold within training partition only",
+      intended_use="research_only_amplification_curve_analysis_and_ct_estimation",
+      limitations=[
+        "Amplification truth is not a disease diagnosis.",
+        "The selected threshold is research-only, not a clinical cutoff.",
+        "No independent laboratory, instrument, or clinical validation is established."
+      ],
+      environment=dict(
+        python=platform.python_version(),
+        numpy=np.__version__,
+        pandas=pd.__version__,
+        scikit_learn=sklearn.__version__,
+        xgboost=xgboost.__version__))
+    (a.output/"manifest.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
     result=dict(classifier=dict(holdout_threshold_0_5=cm(.5),
       holdout_threshold_selected_on_train_cv=cm(threshold),
       roc_auc=float(roc_auc_score(y[te],p)),pr_auc=float(average_precision_score(y[te],p))),
