@@ -1,0 +1,46 @@
+# Real qPCR CSV ingestion contract
+
+Status: software-side ingestion hardening; not evidence of clinical or laboratory validation.
+
+## Accepted row formats
+
+The CSV importer accepts a row when it has a sample or well identifier and at least one of:
+
+1. A Ct/Cq summary column.
+2. A vector-valued raw fluorescence column (semicolon, pipe, whitespace, or comma separated).
+3. At least ten numbered cycle/fluorescence columns, such as `Cycle 1` … `Cycle 40`, `Rn 1` …, or `RFU 1` ….
+
+Numbered cycle columns are ordered numerically, not lexicographically. A missing or non-numeric cycle value is not replaced with zero. If neither a valid Ct nor a complete parseable curve is present for a row, import fails with the row number.
+
+## Measurement integrity
+
+- Ct/Cq is imported only when present in the source.
+- Quality score, signal-to-noise and amplification efficiency remain null unless their own source columns are present.
+- The importer does not derive QC values from Ct. Ct is not a proxy for instrument QC.
+- Raw row values are retained in `ImportedQpcrWell.raw_row`.
+- A Ct-only export can be ingested as a summary record, but it is not a raw-curve validation record.
+- Curve-only exports are accepted without requiring a precomputed Ct.
+
+## Provenance required for relevant-environment validation
+
+For every real run, retain the original file unchanged and record, outside the model feature matrix:
+
+- source laboratory and responsible operator / reviewer;
+- instrument manufacturer, model, serial or anonymized device ID, software and export version;
+- run / plate / card identifier and well position;
+- assay / kit identifier, reagent lot, expiry and calibration lot;
+- collection / processing dates at the minimum precision permitted by governance;
+- reference method and reference result, including how discordant / indeterminate results are adjudicated;
+- original file SHA-256, source location, retrieval/import timestamp and parser version.
+
+Do not use sample, patient, plate or instrument identifiers as model predictors. Use them for grouping, traceability and independent holdout design only. De-identify or pseudonymize identifiers before they enter the project repository.
+
+## Dataset-specific boundaries
+
+- qPCR-amp-call provides raw TaqMan Array Card fluorescence and manual amplification labels. Its `truth` label means amplification, not disease status. It is suitable for analytical software development and card-grouped benchmarking, not independent clinical validation.
+- artus HIV-1 includes raw amplification data in Dataverse tabular files. A dataset-specific parser and verified raw-to-reference mapping are still required before it can be used as an independent validation cohort.
+- Arizona surveillance is derived Ct/outcome data, not raw curves, and remains excluded pending reuse and governance clearance.
+
+## Release gate
+
+Do not mark a dataset as real-world validation evidence until provenance and reference labels have been reviewed. Do not promote a model or claim whole-product TRL 5 from parser tests, public research archives, simulated data, or model metrics alone. The relevant-environment evidence must come from the intended laboratory workflow with independently reference-confirmed results and reviewed acceptance criteria.
