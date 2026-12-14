@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import uuid
-from typing import Any
 
 from sqlalchemy.orm import Session
 
@@ -16,7 +15,6 @@ from parsel_diagnostics.schemas import (
   MarkerResultSchema,
   PanelAnalyzeRequest,
   PanelAnalyzeResponse,
-  SampleInput,
 )
 from parsel_diagnostics.services.audit_trail import AuditTrailService
 
