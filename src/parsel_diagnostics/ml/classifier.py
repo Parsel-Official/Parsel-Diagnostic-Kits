@@ -35,7 +35,8 @@ def train_classifier(
   model = build_model(settings)
   model.fit(X_train, y_train)
 
-  ivd = evaluate_model(df.copy(), model=model)
+  # Evaluate only the held-out partition; evaluating the full frame would leak training rows.
+  ivd = evaluate_model(df.loc[X_test.index].copy(), model=model)
 
   model_dir = Path(settings.model_path)
   model_dir.mkdir(parents=True, exist_ok=True)
