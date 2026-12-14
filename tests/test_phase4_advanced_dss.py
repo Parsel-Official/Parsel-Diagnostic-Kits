@@ -20,7 +20,6 @@ from parsel_diagnostics.schemas import (
   MarkerPanelCreate,
   PanelAnalyzeRequest,
   QCFlagSchema,
-  SampleInput,
 )
 from parsel_diagnostics.services.case_service import CaseService, fuse_kit_results
 from parsel_diagnostics.services.hitl_service import HitlService
