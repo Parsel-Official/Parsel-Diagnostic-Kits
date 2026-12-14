@@ -69,3 +69,28 @@ def test_rdml_sample_only_fallback_does_not_invent_measurements():
   assert well.sample.quality_score is None
   assert well.sample.signal_to_noise is None
   assert well.sample.amplification_efficiency is None
+
+
+def test_rdml_incomplete_datapoint_is_not_zero_filled():
+  content = b"""<?xml version="1.0"?>
+  <rdml version="1.0">
+    <samples><sample id="S-RDML-004"><type>unkn</type></sample></samples>
+    <runs><run id="RUN-4">
+      <react id="D04">
+        <sample id="S-RDML-004" />
+        <data><tar id="TARGET-1"><adp><mdp>
+          <datapoint><cyc>1</cyc><fluor>0.10</fluor></datapoint>
+          <datapoint><cyc>2</cyc></datapoint>
+          <datapoint><cyc>3</cyc><fluor>0.30</fluor></datapoint>
+        </mdp></adp></tar></data>
+      </react>
+    </run></runs>
+  </rdml>"""
+
+  well = parse_qpcr_rdml(content)[0]
+
+  assert well.sample.curve_data is None
+  assert well.sample.ct_value is None
+  assert well.sample.quality_score is None
+  assert well.sample.signal_to_noise is None
+  assert well.sample.amplification_efficiency is None
