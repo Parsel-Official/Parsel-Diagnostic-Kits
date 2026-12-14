@@ -4,11 +4,9 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
-from sqlalchemy.orm import Session
 
 from parsel_diagnostics.api.deps import CurrentUser, require_permission
 from parsel_diagnostics.core.config import get_settings
-from parsel_diagnostics.core.database import get_db
 from parsel_diagnostics.core.rbac import Permission
 from parsel_diagnostics.edge.bundle import BundleError, build_locked_edge_bundle
 from parsel_diagnostics.edge.offline_service import OfflineDiagnosisService
