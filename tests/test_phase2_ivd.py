@@ -14,7 +14,6 @@ from parsel_diagnostics.core.rbac import Permission, has_permission, is_valid_ro
 from parsel_diagnostics.ml.registry import ModelRegistry, RegistryError
 from parsel_diagnostics.schemas import (
   ChangeRequestCreate,
-  ChangeRequestDecision,
   ClinicalValidationCreate,
   ClinicalValidationSignRequest,
   LabOrderCreate,
