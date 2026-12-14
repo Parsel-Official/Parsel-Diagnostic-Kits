@@ -31,8 +31,8 @@ def train_classifier(
   train_indices, test_indices = train_test_split(
     np.arange(len(df)), test_size=0.2, random_state=42, stratify=y
   )
-  X_train, X_test = X[train_indices], X[test_indices]
-  y_train, y_test = y[train_indices], y[test_indices]
+  X_train = X[train_indices]
+  y_train = y[train_indices]
 
   model = build_model(settings)
   model.fit(X_train, y_train)
