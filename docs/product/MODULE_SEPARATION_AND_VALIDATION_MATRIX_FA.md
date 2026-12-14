@@ -1,0 +1,127 @@
+# معماری دوماژوله و ماتریس اعتبارسنجی — Parsel Diagnostic Kits
+
+وضعیت: مبنای معماری و برنامه اجرایی؛ پیاده‌سازی جداسازی کامل هنوز نیازمند تغییرات کد و تست است
+نسخه: 0.1
+تاریخ: ۱۴ دسامبر ۲۰۲۶
+
+## 1. تصمیم محصول
+
+Parsel دو ماژول مستقل دارد. استقلال صرفاً در سطح نام یا صفحه رابط کاربری نیست؛ داده، مدل، preprocessing، نسخه‌بندی، معیار پذیرش، گزارش، چرخه اعتبارسنجی و مجوز استفاده باید از یکدیگر جدا باشند.
+
+1. **QPCR-CURVE** — تحلیل منحنی qPCR
+2. **HIV-DILUTION** — تحلیل استانداردهای رقت HIV
+
+هیچ نتیجه، آستانه، مدل یا معیار عملکردی از یک ماژول نباید به ماژول دیگر منتقل شود.
+
+## 2. مرز عملکرد هر ماژول
+
+### 2.1 QPCR-CURVE
+- ورودی پژوهشی: منحنی‌های چرخه‌ای qPCR و metadata لازم برای ردیابی run/plate/well، assay، دستگاه و lot.
+- پردازش: اعتبارسنجی ساختار و کفایت منحنی؛ رد داده ناقص/نامعتبر؛ preprocessing نسخه‌دار.
+- خروجی مجاز فعلی: وضعیت کیفیت/کفایت داده، طبقه‌بندی الگوی amplification در دامنه داده توسعه، و برآورد Ct در صورت معتبر بودن ورودی.
+- شواهد فعلی: dataset پژوهشی qPCR-amp-call و holdout گروه‌بندی‌شده بر اساس کارت.
+- محدودیت: labelهای amplification معادل تشخیص بیماری نیستند؛ threshold پژوهشی cutoff بالینی نیست.
+
+### 2.2 HIV-DILUTION
+- ورودی پژوهشی: داده استانداردهای رقت type=std با ویژگی‌های تعریف‌شده در گزارش مدل.
+- پردازش: اعتبارسنجی schema، کنترل نوع رکورد، preprocessing نسخه‌دار و پیش‌بینی فقط برای ردیف استاندارد واجد شرایط.
+- خروجی مجاز فعلی: تخمین پژوهشی log10(conc_given) برای استانداردهای رقت در دامنه داده توسعه.
+- شواهد فعلی: 480 استاندارد در 122 run؛ split گروهی run-level با 382 train و 98 holdout.
+- محدودیت: مدل بار ویروسی بیمار نیست؛ ردیف‌های ukn و ntc در آموزش وارد نشده‌اند؛ نباید خروجی بیمار یا نتیجه تشخیصی تولید کند.
+
+## 3. الزامات جداسازی فنی
+
+| سطح | الزام |
+|---|---|
+| API | endpoint و schema مشخص برای هر ماژول؛ هیچ endpoint عمومی نباید بر اساس حدس نوع داده، مدل را انتخاب کند. |
+| ورودی | schema و validator جدا؛ داده HIV استاندارد نباید به parser منحنی qPCR وارد شود و بالعکس. |
+| preprocessing | نسخه و checksum مستقل برای هر ماژول؛ تغییر preprocessing نیازمند نسخه جدید است. |
+| مدل | artifact، checksum، metadata، feature list و dataset manifest مجزا. |
+| registry | namespace و lifecycle مستقل؛ مدل یک ماژول امکان promotion یا validation در ماژول دیگر را نداشته باشد. |
+| validation | protocol ID، holdout manifest، reference method و acceptance criteria مستقل. |
+| خروجی | نام ماژول، intended use، model version، preprocessing version، status و محدودیت استفاده در هر نتیجه ثبت شود. |
+| audit | eventها باید module_id و model_version داشته باشند و hash فایل خام/manifest به همان اجرای تحلیل متصل شود. |
+| گزارش | دو template مستقل با عنوان، واحدها، معیارها و هشدارهای مربوط به همان ماژول. |
+| امنیت | tenant/role controls و access log برای هر دو؛ داده خام حداقلی و مستعارشده. |
+
+این جدول، معیار معماری هدف است؛ وجود کامل همه این کنترل‌ها در نسخه فعلی کد ادعا نمی‌شود.
+
+## 4. قراردادهای داده و جلوگیری از اختلاط
+
+### QPCR-CURVE contract
+حداقل metadata لازم برای ارزیابی مرتبط:
+- study_id مستعار؛ source_file_sha256؛
+- instrument_vendor، instrument_model و software_version؛
+- assay_or_kit، kit_version و lot؛
+- run_id، plate_id، well_id و target؛
+- cycle_values با طول/دامنه معتبر؛
+- import_format و parser_version؛
+- model_version، preprocessing_version و output_status.
+
+اگر metadata لازم برای ردیابی/تفسیر در محیط هدف موجود نباشد، رکورد باید با علت مشخص incomplete/invalid شود؛ نباید مقدار ساختگی جایگزین شود.
+
+### HIV-DILUTION contract
+حداقل metadata لازم برای ارزیابی مرتبط:
+- study_id مستعار؛ source_file_sha256؛
+- run_id و standard_id؛
+- رکورد با نوع استاندارد رقت (std) و مقدار مرجع معلوم؛
+- ویژگی‌های ورودی دقیق مطابق manifest مدل؛
+- assay/kit، lot، instrument و software version در صورت موجود بودن؛
+- preprocessing_version و model_version؛
+- predicted_log10_value، reference_log10_value و residual.
+
+ورودی ukn، ntc یا نمونه بیمار نباید به‌عنوان استاندارد رقت تفسیر شود. نبودن مقدار مرجع یا metadata ضروری باید به وضعیت غیرقابل ارزیابی منجر شود، نه تولید خروجی ظاهراً معتبر.
+
+## 5. ماتریس شواهد و اعتبارسنجی
+
+| موضوع | QPCR-CURVE | HIV-DILUTION |
+|---|---|---|
+| هدف ارزیابی | طبقه‌بندی amplification و Ct | رگرسیون استانداردهای رقت |
+| واحد جداسازی train/test فعلی | کارت | run |
+| داده موجود | qPCR-amp-call | Harvard Dataverse DOI 10.7910/DVN/0QQNPF |
+| holdout مستقل از گروه | بله، در منبع پژوهشی موجود | بله، در منبع پژوهشی موجود |
+| اعتبارسنجی خارجی مستقل | اثبات نشده | اثبات نشده |
+| روش مرجع محیط هدف | باید توسط آزمایشگاه تعیین شود | مقدار/روش مرجع استاندارد باید توسط آزمایشگاه تعیین شود |
+| معیارهای اصلی | Sensitivity/Specificity در سطح label پژوهشی، PR/ROC-AUC، Ct MAE، invalid rate | Bias، MAE/RMSE در log10، توافق با مقدار مرجع، invalid rate |
+| ارزیابی بین دستگاه/lot/site | انجام نشده | انجام نشده |
+| کاربرد بیمار | ممنوع/تأییدنشده | خارج از کاربرد |
+| گیت TRL5 | اجرای یکپارچه در محیط مرتبط و بازبینی مستقل | اجرای یکپارچه در محیط مرتبط و بازبینی مستقل |
+
+برای هر ماژول پروتکل جداگانه یا دو ضمیمه مستقل با نسخه‌بندی جدا لازم است. حجم نمونه و معیار پذیرش تا تعیین محیط، دامنه و روش مرجع توسط آمارگر/مسئول آزمایشگاه تعیین نمی‌شود و نباید حدس زده شود.
+
+## 6. چرخه عمر مستقل مدل
+1. ثبت مدل در حالت staging با dataset manifest، source hashes، preprocessing و checksum فایل.
+2. بررسی schema و reproducibility و اجرای تست‌های نرم‌افزاری.
+3. قفل مدل، preprocessing، threshold و کد تحلیل پیش از بازکردن holdout مستقل.
+4. اجرای پروتکل اعتبارسنجی مستقل با ثبت reference data، exclusions و audit trail.
+5. بازبینی نتایج و تصمیم توسط مسئول مستقل واجد صلاحیت.
+6. فقط پس از تأیید رسمی و عبور از کنترل‌های نرم‌افزاری/تغییرات، امکان وضعیت validated بررسی شود.
+7. promotion به production باید با مجوز، change request و نسخه‌بندی مستقل انجام شود.
+
+**ممنوع:** تغییر status به validated صرفاً با ثبت protocol_id؛ عبور از یک تست واحد؛ مقایسه با داده train؛ یا ثبت دستی metrics بدون شواهد قابل ردیابی.
+
+## 7. شکاف‌های پیاده‌سازی که باید در کد بسته شوند
+- [ ] بررسی و جداسازی registry فعلی مشترک به namespaceهای مستقل ماژول‌ها.
+- [ ] جلوگیری از promotion هر artifact فاقد validation evidence قابل راستی‌آزمایی.
+- [ ] بازبینی مسیرهای /ml/evaluate و /ml/evaluate-pilot: کد فعلی مدل را روی همان ورودی fit و evaluate می‌کند؛ این resubstitution فقط باید به‌عنوان ابزار توسعه/تحلیل اکتشافی مشخص شود و نباید گزارش اعتبارسنجی مستقل یا مجوز sign-off تلقی شود.
+- [ ] حذف یا محدودکردن هر مسیر عمومی که امکان ارسال فایل دلخواه از طریق data_path به عملیات ML را می‌دهد؛ استفاده از شناسه dataset ثبت‌شده و allowlist به‌جای مسیر filesystem.
+- [ ] تعریف API و schema اختصاصی برای HIV dilution standards، با رد صریح ukn، ntc و نمونه بیمار.
+- [ ] تعریف قرارداد خروجی QPCR-CURVE مستقل از schema تشخیص عمومی فعلی.
+- [ ] افزودن تست منفی cross-module: ورودی/مدل/metadata ماژول دیگر باید رد شود.
+- [ ] افزودن تست checksum و compatibility برای artifact و preprocessing.
+- [ ] افزودن تست audit برای ثبت module_id، source hash و model version در هر اجرا.
+- [ ] افزودن integration tests با object storage و database واقعی در staging.
+
+## 8. تصمیم فعلی
+- هر دو ماژول در نقشه محصول حفظ می‌شوند.
+- هیچ ادعای تشخیص بیماری یا viral load بیمار از این دو مدل ساخته نمی‌شود.
+- مدل‌های پژوهشی فعلی تا زمان تکمیل گیت‌ها production clinical model نیستند.
+- validation service موجود که مسیر resubstitution را مسدود می‌کند باید fail-closed باقی بماند.
+- TRL کل محصول تا ارائه شواهد اجرای یکپارچه در محیط مرتبط و بازبینی مستقل، TRL 4 ثبت می‌شود.
+
+## 9. تأییدها
+- مالک محصول: در انتظار
+- مسئول فنی آزمایشگاه qPCR: در انتظار
+- مسئول فنی/آمارگر ماژول HIV standards: در انتظار
+- بازبین مستقل اعتبارسنجی: در انتظار
+- تاریخ تصویب معماری: تعیین نشده
