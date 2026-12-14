@@ -42,3 +42,15 @@ The higher miss rate in the VIC subset warrants investigation with assay/dye-spe
 
 ## Limitations
 The results are from one card-grouped holdout from the supplied archive. The secondary `niger_final.csv` is not treated as independent external validation because provenance and laboratory independence are not established. No prospective, inter-laboratory, inter-instrument, or clinical validation is established. Research-only; not suitable for diagnosis or patient reporting.
+
+
+## Cycle-window ablation (locked holdout; exploratory)
+The selected classifier parameters were retrained using only the first 30, 35, or all 40 cycle features, retaining the same card-grouped split.
+
+| Cycles used | ROC-AUC | PR-AUC | Balanced accuracy | Sensitivity | Specificity | FN |
+|---:|---:|---:|---:|---:|---:|---:|
+| 30 | 0.96772 | 0.94361 | 92.63% | 85.66% | 99.61% | 268 |
+| 35 | 0.99591 | 0.99275 | 98.45% | 97.00% | 99.90% | 56 |
+| 40 | 0.99791 | 0.99681 | 99.21% | 98.50% | 99.92% | 28 |
+
+Removing the final cycles reduces sensitivity substantially. Late-cycle measurements carry important discriminative information in this dataset; shortened-run use is not supported by the current evidence. This exploratory result requires follow-up with instrument- and assay-specific data.
