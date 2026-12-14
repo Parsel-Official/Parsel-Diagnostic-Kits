@@ -12,5 +12,6 @@
     "numpy": "2.3.5",
     "scikit_learn": "1.8.0",
     "joblib": "1.5.3"
-  }
+  },
+  "model_file": "model.joblib"
 }
