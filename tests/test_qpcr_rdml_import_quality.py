@@ -49,3 +49,23 @@ def test_rdml_curve_only_reaction_does_not_invent_ct_or_qc_metrics():
   assert well.sample.quality_score is None
   assert well.sample.signal_to_noise is None
   assert well.sample.amplification_efficiency is None
+
+
+def test_rdml_sample_only_fallback_does_not_invent_measurements():
+  content = b"""<?xml version="1.0"?>
+  <rdml version="1.0">
+    <samples>
+      <sample id="S-RDML-003">
+        <type>unkn</type>
+        <description>Sample metadata only; no reaction measurements</description>
+      </sample>
+    </samples>
+  </rdml>"""
+
+  well = parse_qpcr_rdml(content)[0]
+
+  assert well.sample.ct_value is None
+  assert well.sample.curve_data is None
+  assert well.sample.quality_score is None
+  assert well.sample.signal_to_noise is None
+  assert well.sample.amplification_efficiency is None
