@@ -28,16 +28,18 @@ def train_classifier(
   settings = settings or get_settings()
   X, y, all_features = prepare_features(df)
 
-  X_train, X_test, y_train, y_test = train_test_split(
-    X, y, test_size=0.2, random_state=42, stratify=y
+  train_indices, test_indices = train_test_split(
+    np.arange(len(df)), test_size=0.2, random_state=42, stratify=y
   )
+  X_train, X_test = X[train_indices], X[test_indices]
+  y_train, y_test = y[train_indices], y[test_indices]
 
   model = build_model(settings)
   model.fit(X_train, y_train)
 
   # Score the fitted artifact only on rows excluded from its training partition.
   ivd = evaluate_model(
-    df.loc[X_test.index].copy(), model=model, out_of_fold=False, evaluation_basis="holdout"
+    df.iloc[test_indices].copy(), model=model, out_of_fold=False, evaluation_basis="holdout"
   )
 
   model_dir = Path(settings.model_path)
