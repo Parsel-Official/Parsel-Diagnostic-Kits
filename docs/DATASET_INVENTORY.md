@@ -42,6 +42,10 @@ Assessment date: 2026-12-13. This inventory distinguishes raw amplification curv
 - Licence/reuse: the public landing page reviewed for this assessment did not clearly establish a reuse licence; it says to contact the authors for additional information. The file also contains pseudonymous sample/participant identifiers and demographic fields.
 - Decision: do not download, mirror, or commit the row-level file until reuse terms and data-governance requirements are confirmed. If cleared, use only the minimum necessary variables and keep the data outside public source control.
 
+## Real-data ingestion contract
+
+The CSV importer accepts Ct-only rows, curve-vector rows, and numbered cycle-column rows. It preserves absent QC measurements as null and rejects incomplete curve-only rows rather than zero-filling. See [docs/REAL_DATA_INGESTION.md](REAL_DATA_INGESTION.md) for supported formats, provenance fields and release gates.
+
 ## Validation policy
 
 1. Preserve each source file unchanged and record SHA-256, source URL, retrieval timestamp and licence.
