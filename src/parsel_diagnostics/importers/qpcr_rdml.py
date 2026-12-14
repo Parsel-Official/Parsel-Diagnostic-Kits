@@ -189,7 +189,7 @@ def parse_qpcr_rdml(
             sample_id=sid[:32],
             kit_type=default_kit_type,
             calibration_lot=calibration_lot,
-            quality_score=0.5,
+            quality_score=None,
           ),
           role=role,  # type: ignore[arg-type]
           source_format="rdml",
