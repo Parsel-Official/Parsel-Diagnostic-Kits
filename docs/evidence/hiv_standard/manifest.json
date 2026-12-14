@@ -13,5 +13,6 @@
     "scikit_learn": "1.8.0",
     "joblib": "1.5.3"
   },
-  "model_file": "model.joblib"
+  "model_file": "model.joblib",
+  "task": "research-only regression of log10(conc_given) for standard dilution samples"
 }
