@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 from pathlib import Path
 
@@ -62,6 +63,42 @@ class QPCRCurvePredictor:
       feature_count = getattr(model, "n_features_in_", len(QPCR_CYCLE_FEATURES))
       if feature_count != len(QPCR_CYCLE_FEATURES):
         raise QPCRCurveModelError(f"{label} feature count does not match the 40-cycle schema")
+
+  @classmethod
+  def from_manifest(
+    cls, manifest_path: Path, *, threshold: float | None = None
+  ) -> "QPCRCurvePredictor":
+    """Load model locations and pinned hashes from the training-generated manifest."""
+    manifest_file = Path(manifest_path).resolve()
+    if not manifest_file.is_file():
+      raise QPCRCurveModelError("qPCR model manifest is missing")
+    try:
+      manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
+      artifacts = manifest["model_artifacts"]
+      classifier = artifacts["amplification_classifier"]
+      regressor = artifacts["ct_regressor"]
+      base = manifest_file.parent
+      classifier_path = (base / classifier["file"]).resolve()
+      regressor_path = (base / regressor["file"]).resolve()
+      if not classifier_path.is_relative_to(base) or not regressor_path.is_relative_to(base):
+        raise QPCRCurveModelError("Model artifact paths must remain inside the manifest directory")
+      selected_threshold = (
+        manifest.get("classifier_threshold_default", 0.5) if threshold is None else threshold
+      )
+      if not str(manifest.get("intended_use", "")).startswith("research_only_"):
+        raise QPCRCurveModelError("Manifest intended-use scope is not research-only")
+    except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+      if isinstance(exc, QPCRCurveModelError):
+        raise
+      raise QPCRCurveModelError("qPCR model manifest is incomplete or invalid") from exc
+
+    return cls(
+      classifier_path,
+      classifier["sha256"],
+      regressor_path,
+      regressor["sha256"],
+      threshold=float(selected_threshold),
+    )
 
   @staticmethod
   def _prepare_curves(records: pd.DataFrame) -> np.ndarray:
