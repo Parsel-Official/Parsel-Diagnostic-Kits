@@ -83,7 +83,6 @@ def test_parse_qpcr_csv():
 def test_parse_qpcr_rdml():
   wells = parse_qpcr_rdml(RDML_FIXTURE)
   assert len(wells) == 3
-  roles = {w.sample.sample_id: w.role for w in wells}
   # roles assigned via sample meta / id heuristics
   assert any(w.role == "positive_control" for w in wells)
   assert any(w.role == "negative_control" for w in wells)
