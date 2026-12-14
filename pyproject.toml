@@ -62,3 +62,9 @@ asyncio_mode = "auto"
 [tool.ruff]
 line-length = 100
 target-version = "py310"
+
+[tool.ruff.lint.per-file-ignores]
+"scripts/train_qpcr_curve_models.py" = ["E701", "E702"]
+"scripts/train_qpcr_random_forest.py" = ["E701", "E702"]
+"scripts/train_qpcr_svm.py" = ["E701", "E702"]
+"scripts/train_qpcr_xgboost_tuned.py" = ["E701", "E702"]
