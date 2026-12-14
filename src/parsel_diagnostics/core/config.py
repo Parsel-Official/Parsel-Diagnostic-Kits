@@ -36,6 +36,9 @@ class Settings(BaseSettings):
     # Pilot validation
     pilot_data_path: str = "data/pilot/pilot_qpcr.csv"
 
+    # Upload limits
+    qpcr_max_upload_bytes: int = 20 * 1024 * 1024
+
     # Database
     database_url: str = "postgresql://barekat:barekat@localhost:5432/barekat_diagnostics"
 
@@ -110,6 +113,8 @@ class Settings(BaseSettings):
             return self
 
         problems: list[str] = []
+        if self.qpcr_max_upload_bytes < 1:
+            problems.append("QPCR_MAX_UPLOAD_BYTES must be greater than zero")
         if not self.auth_enabled:
             problems.append("AUTH_ENABLED must be true")
         if self.debug:
