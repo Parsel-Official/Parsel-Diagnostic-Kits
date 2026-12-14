@@ -1,8 +1,10 @@
-"""Central platform settings."""
+"""Central platform settings with fail-closed production validation."""
 
 from functools import lru_cache
 from typing import Literal
+from urllib.parse import urlsplit
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -68,7 +70,7 @@ class Settings(BaseSettings):
     ml_rollback_threshold: float = 0.05
 
     # Drift / signal quality monitoring
-    drift_psi_threshold: float = 2.0  # z-score mean shift
+    drift_psi_threshold: float = 2.0
     drift_positive_rate_threshold: float = 0.15
     signal_quality_drop_threshold: float = 0.15
 
@@ -100,6 +102,38 @@ class Settings(BaseSettings):
     metrics_enabled: bool = True
     log_json: bool = False
     log_level: str = "INFO"
+
+    @model_validator(mode="after")
+    def validate_production_configuration(self) -> "Settings":
+        """Reject insecure development defaults in every production process."""
+        if self.app_env != "production":
+            return self
+
+        problems: list[str] = []
+        if not self.auth_enabled:
+            problems.append("AUTH_ENABLED must be true")
+        if self.debug:
+            problems.append("DEBUG must be false")
+        if self.pipeline_mode != "production":
+            problems.append("PIPELINE_MODE must be production")
+        if len(self.secret_key) < 32 or self.secret_key == "dev-secret-change-me-parsel-diagnostics":
+            problems.append("SECRET_KEY must be a unique secret of at least 32 characters")
+        if len(self.edge_bundle_secret) < 32 or self.edge_bundle_secret == "edge-bundle-dev-secret":
+            problems.append("EDGE_BUNDLE_SECRET must be a unique secret of at least 32 characters")
+        if "barekat:barekat@" in self.database_url:
+            problems.append("DATABASE_URL must not use the bundled development credentials")
+        if self.s3_access_key == "barekat" or self.s3_secret_key == "barekatsecret":
+            problems.append("S3 credentials must not use bundled development credentials")
+        redis_passwords = [
+            urlsplit(value).password
+            for value in (self.redis_url, self.celery_broker_url, self.celery_result_backend)
+        ]
+        if any(password is None for password in redis_passwords):
+            problems.append("Redis URLs must include authentication credentials in production")
+
+        if problems:
+            raise ValueError("Unsafe production configuration: " + "; ".join(problems))
+        return self
 
 
 @lru_cache
