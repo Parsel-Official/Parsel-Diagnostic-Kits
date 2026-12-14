@@ -1,10 +1,11 @@
 name: CI
 
 on:
+  workflow_dispatch:
   push:
-    branches: [main, master, develop]
+    branches: [main, master, develop, development]
   pull_request:
-    branches: [main, master, develop]
+    branches: [main, master, develop, development]
 
 env:
   PYTHON_VERSION: "3.12"
