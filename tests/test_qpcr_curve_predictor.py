@@ -1,6 +1,7 @@
 """Tests for the isolated qPCR curve inference module."""
 
 import hashlib
+import json
 
 import numpy as np
 import pandas as pd
@@ -101,3 +102,42 @@ def test_qpcr_curve_predictor_rejects_invalid_threshold(tmp_path):
       "0" * 64,
       threshold=1.1,
     )
+
+
+
+def test_qpcr_curve_predictor_loads_from_training_manifest(tmp_path, monkeypatch):
+  classifier_path = tmp_path / "truth_xgboost_tuned.joblib"
+  regressor_path = tmp_path / "ct_xgboost_tuned.joblib"
+  classifier_path.write_bytes(b"manifest-pinned-classifier")
+  regressor_path.write_bytes(b"manifest-pinned-regressor")
+  classifier_hash = hashlib.sha256(classifier_path.read_bytes()).hexdigest()
+  regressor_hash = hashlib.sha256(regressor_path.read_bytes()).hexdigest()
+  manifest_path = tmp_path / "manifest.json"
+  manifest_path.write_text(
+    json.dumps({
+      "intended_use": "research_only_amplification_curve_analysis_and_ct_estimation",
+      "classifier_threshold_default": 0.5,
+      "model_artifacts": {
+        "amplification_classifier": {
+          "file": classifier_path.name,
+          "sha256": classifier_hash,
+        },
+        "ct_regressor": {
+          "file": regressor_path.name,
+          "sha256": regressor_hash,
+        },
+      },
+    }),
+    encoding="utf-8",
+  )
+
+  def fake_load(path):
+    if path.name == classifier_path.name:
+      return FakeAmplificationClassifier()
+    return FakeCtRegressor()
+
+  monkeypatch.setattr(qpcr_curve.joblib, "load", fake_load)
+  predictor = qpcr_curve.QPCRCurvePredictor.from_manifest(manifest_path)
+
+  assert predictor.threshold == 0.5
+  assert predictor.predict(_records()).loc[0, "amplification_detected"]
