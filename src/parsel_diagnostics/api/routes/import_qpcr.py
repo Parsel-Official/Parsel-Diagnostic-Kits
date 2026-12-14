@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from parsel_diagnostics.api.deps import CurrentUser, require_permission
 from parsel_diagnostics.core.database import get_db
 from parsel_diagnostics.core.rbac import Permission
+from parsel_diagnostics.core.storage import StorageService
 from parsel_diagnostics.importers.qpcr_csv import parse_qpcr_csv, wells_summary
 from parsel_diagnostics.importers.qpcr_rdml import parse_qpcr_rdml
 from parsel_diagnostics.schemas import QpcrImportResponse
@@ -16,6 +17,15 @@ from parsel_diagnostics.services.audit_trail import AuditTrailService
 from parsel_diagnostics.services.sample_service import SampleService
 
 router = APIRouter(prefix="/import")
+
+
+def archive_qpcr_source(content: bytes, fmt: str) -> str:
+  """Retain the exact uploaded source bytes under a content-addressed object key."""
+  digest = hashlib.sha256(content).hexdigest()
+  extension = "rdml" if fmt == "rdml" else "csv"
+  object_key = f"qpcr-imports/{digest[:2]}/{digest}.{extension}"
+  content_type = "application/xml" if fmt == "rdml" else "text/csv"
+  return StorageService().upload_bytes(content, object_key, content_type=content_type)
 
 
 @router.post("/qpcr", response_model=QpcrImportResponse, status_code=201)
@@ -60,6 +70,8 @@ async def import_qpcr_file(
   except ValueError as exc:
     raise HTTPException(status_code=400, detail=str(exc)) from exc
 
+  raw_file_uri = archive_qpcr_source(content, fmt)
+
   sample_service = SampleService(db)
   saved = []
   for well in wells:
@@ -83,6 +95,7 @@ async def import_qpcr_file(
       "filename": original_filename,
       "file_size_bytes": len(content),
       "file_sha256": source_sha256,
+      "raw_file_uri": raw_file_uri,
       "application_version": __version__,
       "parser": "qpcr_rdml" if fmt == "rdml" else "qpcr_csv",
       "parser_version": __version__,
