@@ -103,7 +103,7 @@ Parsel دو ماژول مستقل دارد. استقلال صرفاً در سط�
 ## 7. شکاف‌های پیاده‌سازی که باید در کد بسته شوند
 - [ ] بررسی و جداسازی registry فعلی مشترک به namespaceهای مستقل ماژول‌ها.
 - [x] رجیستری اکنون promotion را برای مدل staging یا مدل فاقد protocol ID ثبت‌شده رد می‌کند؛ protocol ID باید با شناسه متصل به نسخه مدل تطابق داشته باشد. مسیر force نیز change request ID می‌خواهد و endpoint مستقیم آن را به workflow کنترل تغییر ارجاع می‌دهد. اعتبار امضا همچنان باید در لایه change-control/validation تأیید شود.
-- [x] مسیرهای /ml/evaluate و /ml/evaluate-pilot در production مسدود شدند؛ همچنان در محیط غیرproduction صرفاً ارزیابی اکتشافی resubstitution هستند و اعتبارسنجی مستقل محسوب نمی‌شوند.
+- [x] مسیرهای /ml/evaluate و /ml/evaluate-pilot در production مسدود شدند؛ در محیط غیرproduction ارزیابی grouped out-of-fold ارائه می‌کنند و به‌عنوان اعتبارسنجی مستقل محیط هدف یا مجوز sign-off محسوب نمی‌شوند.
 - [x] مسیر data_path در endpointهای ML به دایرکتوری application data محدود شد و مسیرهای خارج از آن رد می‌شوند؛ استفاده از dataset ID ثبت‌شده به‌جای filesystem path همچنان به‌عنوان بهبود بعدی باقی است.
 - [ ] تعریف API و schema اختصاصی برای HIV dilution standards، با رد صریح ukn، ntc و نمونه بیمار.
 - [ ] تعریف قرارداد خروجی QPCR-CURVE مستقل از schema تشخیص عمومی فعلی.
