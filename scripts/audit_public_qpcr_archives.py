@@ -27,13 +27,18 @@ KEY_HINTS = (
 
 
 def inspect_csv(archive: Path, member: str, sample_rows: int) -> dict[str, Any]:
+    suffix = Path(member).suffix.casefold()
+    delimiter = "\t" if suffix in {".tab", ".tsv"} else ","
     with zipfile.ZipFile(archive) as zf, zf.open(member) as stream:
-        sample = pd.read_csv(stream, nrows=sample_rows, low_memory=False)
+        sample = pd.read_csv(
+            stream, sep=delimiter, nrows=sample_rows, low_memory=False
+        )
         info = zf.getinfo(member)
     sample_head = sample.head(3)
     return {
         "archive": archive.name,
         "member": member,
+        "delimiter": "tab" if delimiter == "\t" else "comma",
         "uncompressed_bytes": info.file_size,
         "sample_rows_read": len(sample),
         "columns": [str(c) for c in sample.columns],
