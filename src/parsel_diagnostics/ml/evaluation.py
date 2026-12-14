@@ -197,9 +197,9 @@ def evaluate_model(
       basis = evaluation_basis or "pre_fitted_model"
     y_pred = model.predict(X)
     y_proba = model.predict_proba(X)[:, 1] if hasattr(model, "predict_proba") else None
+    # A pre-fitted holdout score must not silently trigger a second CV analysis
+    # over the same holdout rows. Use out_of_fold=True for a separate CV report.
     cv_folds = []
-    if resolved_group_col is not None:
-      _, _, cv_folds, _ = _out_of_fold_predictions(df, X, y, resolved_group_col)
   overall = _compute_ivd_metrics(y, y_pred, y_proba)
   per_lot: list[PerLotEvaluation] = []
   if lot_col in df.columns:
