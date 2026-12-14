@@ -38,6 +38,11 @@ def _wilson_ci(successes: int, total: int, z: float = 1.96) -> tuple[float, floa
   margin = z * np.sqrt((p * (1 - p) + z**2 / (4 * total)) / total)
   lower = max(0.0, (centre - margin) / denom)
   upper = min(1.0, (centre + margin) / denom)
+  # Preserve exact mathematical endpoints despite floating-point rounding.
+  if successes == 0:
+    lower = 0.0
+  if successes == total:
+    upper = 1.0
   return float(lower), float(upper)
 
 
