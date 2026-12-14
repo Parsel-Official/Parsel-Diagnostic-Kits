@@ -101,11 +101,14 @@ class ModelRegistry:
       return self.production_version
     if not routing_key:
       return self.production_version
-    if self.production_locked and self.ab_test.enabled:
-      # The production lock does not allow A/B unless the challenger is also validated
-      challenger = self.versions.get(self.ab_test.challenger_version)
-      if not challenger or challenger.status not in {"validated", "staging", "production"}:
-        return self.production_version
+    challenger = self.versions.get(self.ab_test.challenger_version)
+    if (
+      not challenger
+      or challenger.status != "validated"
+      or not challenger.validation_protocol_id
+      or challenger.version == self.production_version
+    ):
+      return self.production_version
     bucket = int(hashlib.md5(routing_key.encode()).hexdigest(), 16) % 100
     if bucket < int(self.ab_test.traffic_pct * 100):
       return self.ab_test.challenger_version
@@ -161,21 +164,19 @@ class ModelRegistry:
     )
 
     message = "registered as staging"
-    should_promote = promote
+    should_promote = False
 
     if promote:
+      message = (
+        "promotion blocked — independent validation and a signed protocol are required; "
+        "version remains in staging"
+      )
       if self.production_locked:
-        should_promote = False
-        message = "promotion blocked — production is locked; use change control + unlock"
+        message = "promotion blocked — production is locked; version remains in staging"
       elif self.production_version in self.versions:
         prod_metrics = self.versions[self.production_version].metrics
         if not _passes_quality_gate(metrics, prod_metrics, settings):
-          should_promote = False
           message = "promotion blocked — performance below production threshold"
-
-    if should_promote:
-      self._set_production(version)
-      message = "promoted to production"
 
     self.save()
     return should_promote, message
@@ -193,10 +194,16 @@ class ModelRegistry:
     settings = settings or get_settings()
     if version not in self.versions:
       raise RegistryError(f"Version {version} not found")
+    info = self.versions[version]
+    if info.status != "validated" or not info.validation_protocol_id:
+      raise RegistryError("Promotion requires a validated model and a recorded signed validation protocol")
+    if validation_protocol_id != info.validation_protocol_id:
+      raise RegistryError("The supplied validation protocol does not match the model's signed protocol")
+    if force and not change_request_id:
+      raise RegistryError("Forced promotion requires an approved change request ID")
     if self.production_locked and not force:
       raise RegistryError("Production is locked — unlock first or an approved change request is required")
 
-    info = self.versions[version]
     if self.production_version in self.versions and not force:
       if not _passes_quality_gate(info.metrics, self.versions[self.production_version].metrics, settings):
         raise RegistryError("Promotion rejected — quality criteria below the production threshold")
@@ -232,10 +239,14 @@ class ModelRegistry:
   def mark_validated(self, version: str, protocol_id: str) -> None:
     if version not in self.versions:
       raise RegistryError(f"Version {version} not found")
+    if not protocol_id or not protocol_id.strip():
+      raise RegistryError("A non-empty signed validation protocol ID is required")
     info = self.versions[version]
-    if info.status == "production" and info.locked:
-      raise RegistryError("A locked version cannot have its status changed")
-    info.status = "validated" if info.status != "production" else info.status
+    if info.status == "validated" and info.validation_protocol_id == protocol_id:
+      return
+    if info.status != "staging":
+      raise RegistryError("Only a staging model can transition to validated")
+    info.status = "validated"
     info.validation_protocol_id = protocol_id
     self.save()
 
@@ -243,6 +254,9 @@ class ModelRegistry:
     """Manual rollback to a specific version (admin/change control)."""
     if to_version not in self.versions:
       raise RegistryError(f"Target version {to_version} not found")
+    target = self.versions[to_version]
+    if target.status not in {"validated", "rolled_back"} or not target.validation_protocol_id:
+      raise RegistryError("Rollback target must have independent validation evidence")
     prev = self.production_version
     if prev in self.versions:
       self.versions[prev].status = "rolled_back"
@@ -274,7 +288,7 @@ class ModelRegistry:
   def _set_production(self, version: str) -> None:
     for v in self.versions.values():
       if v.status in {"production", "locked"}:
-        v.status = "staging"
+        v.status = "validated" if v.validation_protocol_id else "staging"
         v.locked = False
     self.versions[version].status = "production"
     self.versions[version].locked = False
