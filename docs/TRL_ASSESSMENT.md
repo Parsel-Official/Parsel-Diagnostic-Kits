@@ -1,6 +1,6 @@
 # TRL assessment — Parsel-Diagnostic-Kits
 
-Assessed 2026-10-08. Scale: NASA/EU TRL. Target: **TRL 5** — technology validated in a *relevant environment*.
+Historical baseline assessed 2026-10-08. This opening snapshot is retained for audit history; it is superseded by the dated updates below and `docs/evidence/TRL5_FINAL_GAP_ASSESSMENT_FA.md`. Scale: NASA/EU TRL. Target: **TRL 5** — technology validated in a *relevant environment*.
 
 ## Verdict
 
@@ -32,7 +32,7 @@ Regression tests: `tests/test_curve_validation.py`.
 | 5 | Committed `registry.json` lists `v3` with placeholder hashes (`abc`, `def`) and a missing file; test suite rewrites this tracked file | Misleading traceability record |
 | 6 | Curve model is not in the real registry; run `train_curve_classifier` on validated data first | Harness used a sandbox registry |
 | 7 | Edge latency on a real low-power device (harness p95 43 ms is this PC) | |
-| 8 | Ruff reports 327 findings; CI lint job would fail | |
+| 8 | Historical Ruff baseline reported 327 findings | **Closed for the current reviewed commit:** the CI lint job completed successfully on 2026-12-14. This does not erase the historical finding. |
 
 ## Known limits of the evidence
 
@@ -59,7 +59,7 @@ The CSV ingestion boundary was hardened to reduce false evidence during real-dat
 - Rejects rows with neither a valid Ct nor a complete parseable raw curve; incomplete cycle vectors are not zero-filled.
 - Added regression tests and documented provenance / reference-label requirements in `docs/REAL_DATA_INGESTION.md`.
 
-**Verification status:** the changes are committed to `development`. GitHub Actions has not returned a workflow run or status check for the new commits in the current review, so these tests are not yet reported as CI-passing. Vendor-export compatibility is also not established merely by unit tests.
+**Verification status at the time of this historical note:** no workflow result had yet returned. The later CI run for commit `8dee809` completed successfully (unit tests, lint, public qPCR archive audit and Docker build). Subsequent security and validation-gate changes are tracked in the Due Diligence readiness report and their own CI runs. Vendor-export compatibility is not established merely by unit tests.
 
 **TRL effect:** this improves software readiness and the integrity of incoming evidence. It does not close the real-laboratory validation gap. Whole-product TRL 5 remains unsubstantiated until reference-confirmed data from the intended laboratory workflow, real instrument integration, and the remaining system-level gates are completed.
 
@@ -68,4 +68,4 @@ The CSV ingestion boundary was hardened to reduce false evidence during real-dat
 
 The qPCR upload API now computes SHA-256 over the exact uploaded bytes and records file name, byte size, application/parser version, parser family, batch/lot and optional laboratory, operator, instrument, device, assay, run and reference-method identifiers in the hash-chained `qpcr.imported` audit event. A supplied device ID is also attached to imported sample records. These fields are kept outside model features.
 
-This establishes an auditable import identity and captures provenance fields at ingestion; it does not prove that optional metadata is complete, retain the original file by itself, or provide reference-confirmed labels. No CI run was returned for this commit. Therefore this is a traceability improvement only and does not change the TRL verdict above.
+This establishes an auditable import identity and captures provenance fields at ingestion; it does not prove that optional metadata is complete, retain the original file by itself, or provide reference-confirmed labels. The subsequent CI run for commit `8dee809` passed. Therefore this is a traceability improvement only and does not change the TRL verdict above.
