@@ -52,5 +52,11 @@
   "classification_target": "truth",
   "regression_target": "ct for truth==1 only",
   "threshold_policy": "0.50 default; 0.06 selected by training-only out-of-fold balanced accuracy; not a clinical threshold",
-  "warning": "Research-only; not clinically validated."
+  "warning": "Research-only; not clinically validated.",
+  "runtime_manifest": "artifacts/qpcr_xgb_tuned/manifest.json",
+  "model_artifacts": {
+    "amplification_classifier": "truth_xgboost_tuned.joblib",
+    "ct_regressor": "ct_xgboost_tuned.joblib",
+    "sha256": "generated_by_scripts/train_qpcr_xgboost_tuned.py_at_training_time"
+  }
 }
