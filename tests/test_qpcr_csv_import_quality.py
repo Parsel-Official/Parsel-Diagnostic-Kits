@@ -1,8 +1,34 @@
 """Regression tests for qPCR CSV ingestion and missing-measurement semantics."""
 
-import pytest
+from io import BytesIO
 
+import pytest
+from fastapi import HTTPException
+from fastapi import UploadFile
+
+from parsel_diagnostics.api.routes.import_qpcr import read_qpcr_upload
 from parsel_diagnostics.importers.qpcr_csv import parse_qpcr_csv, wells_summary
+
+
+@pytest.mark.asyncio
+async def test_upload_reader_accepts_file_at_configured_limit():
+  upload = UploadFile(filename="sample.csv", file=BytesIO(b"12345"))
+  assert await read_qpcr_upload(upload, 5) == b"12345"
+
+
+@pytest.mark.asyncio
+async def test_upload_reader_rejects_oversized_file_before_full_read():
+  upload = UploadFile(filename="large.csv", file=BytesIO(b"123456"))
+  with pytest.raises(HTTPException) as exc:
+    await read_qpcr_upload(upload, 5)
+  assert exc.value.status_code == 413
+
+
+@pytest.mark.asyncio
+async def test_upload_reader_rejects_invalid_limit():
+  upload = UploadFile(filename="sample.csv", file=BytesIO(b"x"))
+  with pytest.raises(ValueError, match="greater than zero"):
+    await read_qpcr_upload(upload, 0)
 
 
 def test_curve_only_export_is_accepted_without_ct_or_invented_qc():
