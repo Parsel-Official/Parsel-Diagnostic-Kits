@@ -101,7 +101,13 @@ def test_strict_versioning_and_prod_lock(registry_path: Path):
     reg.promote("v3")
 
   reg.unlock_production(change_request_id="CR-1")
-  reg.promote("v3", change_request_id="CR-1", force=False)
+  reg.mark_validated("v3", "VAL-REGISTRY-STRICT-1")
+  reg.promote(
+    "v3",
+    change_request_id="CR-1",
+    validation_protocol_id="VAL-REGISTRY-STRICT-1",
+    force=False,
+  )
   assert reg.production_version == "v3"
   reg.lock_production()
   assert reg.versions["v3"].locked is True
