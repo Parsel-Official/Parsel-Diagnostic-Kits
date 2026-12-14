@@ -52,7 +52,6 @@ def build_hl7_oru_r01(
   ts = now.strftime("%Y%m%d%H%M%S")
   msg_id = f"BKT{uuid.uuid4().hex[:12].upper()}"
   pid = _hl7_escape(patient_id or "UNKNOWN")
-  sid = _hl7_escape(sample_id)
   oid = _hl7_escape(order_id or sample_id)
   obx_result = result.upper()
   conf_pct = f"{confidence * 100:.1f}"
