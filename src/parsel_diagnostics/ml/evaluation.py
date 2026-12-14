@@ -178,6 +178,7 @@ def evaluate_model(
   group_col: str | None = None,
   lot_col: str = "Kit_Lot",
   out_of_fold: bool = True,
+  evaluation_basis: str | None = None,
 ) -> IVDEvaluationResult:
   """Evaluate an IVD classifier with grouped out-of-fold predictions by default."""
   X, y, features = _prepare_xy(df)
@@ -191,10 +192,12 @@ def evaluate_model(
     if model is None:
       model = build_model()
       model.fit(X, y)
+      basis = "resubstitution"
+    else:
+      basis = evaluation_basis or "pre_fitted_model"
     y_pred = model.predict(X)
     y_proba = model.predict_proba(X)[:, 1] if hasattr(model, "predict_proba") else None
     cv_folds = []
-    basis = "resubstitution"
     if resolved_group_col is not None:
       _, _, cv_folds, _ = _out_of_fold_predictions(df, X, y, resolved_group_col)
   overall = _compute_ivd_metrics(y, y_pred, y_proba)
