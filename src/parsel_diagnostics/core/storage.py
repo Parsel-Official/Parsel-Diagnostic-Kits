@@ -66,7 +66,10 @@ class StorageService:
       buffer = io.BytesIO()
       self.client.download_fileobj(self.bucket, object_key, buffer)
       return buffer.getvalue()
-    except Exception:
+    except Exception as exc:
+      # Never silently read a potentially stale local copy in production.
+      if get_settings().app_env == "production":
+        raise RuntimeError("Object storage download failed; local fallback is disabled in production") from exc
       local_path = Path("data/uploads") / object_key
       return local_path.read_bytes()
 
