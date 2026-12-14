@@ -67,7 +67,7 @@ class HIVStandardPredictor:
       if records[column].isna().any() or records[column].astype(str).str.strip().eq("").any():
         raise HIVStandardModelError(f"Required standard metadata is missing: {column}")
 
-    features = records.loc[:, HIV_STANDARD_FEATURES].apply(pd.to_numeric, errors="coerce")
+    features = records.loc[:, list(HIV_STANDARD_FEATURES)].apply(pd.to_numeric, errors="coerce")
     features = features.replace([np.inf, -np.inf], np.nan)
     if features.isna().all(axis=1).any():
       raise HIVStandardModelError("A standard row has no usable model features")
