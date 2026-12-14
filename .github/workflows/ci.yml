@@ -72,4 +72,4 @@ jobs:
           context: .
           file: Dockerfile
           push: false
-          tags: barekat-diagnostics:ci
+          tags: parsel-diagnostics:ci
