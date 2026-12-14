@@ -277,7 +277,10 @@ class ModelRegistry:
     for candidate in candidates:
       if candidate.version == version:
         continue
-      if candidate.status in ("production", "staging", "validated", "locked"):
+      if (
+        candidate.status in ("production", "validated", "locked")
+        and candidate.validation_protocol_id
+      ):
         if _passes_quality_gate(candidate.metrics, self.versions[version].metrics, settings):
           self._set_production(candidate.version)
           self.versions[version].status = "rolled_back"
