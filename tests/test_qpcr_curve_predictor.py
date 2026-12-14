@@ -1,0 +1,103 @@
+"""Tests for the isolated qPCR curve inference module."""
+
+import hashlib
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from parsel_diagnostics.ml import qpcr_curve
+
+
+class FakeAmplificationClassifier:
+  n_features_in_ = 40
+
+  def predict_proba(self, features):
+    return np.array([[0.1, 0.9], [0.8, 0.2]])[: len(features)]
+
+
+class FakeCtRegressor:
+  n_features_in_ = 40
+
+  def predict(self, features):
+    return np.full(len(features), 23.4)
+
+
+def _records():
+  rows = []
+  for position in ("A1", "A2"):
+    row = {"card": "CARD-1", "dye": "FAM", "position": position}
+    row.update({f"Cyc{i}": float(i) for i in range(1, 41)})
+    rows.append(row)
+  return pd.DataFrame(rows)
+
+
+def _predictor(tmp_path, monkeypatch, threshold=0.5):
+  classifier_path = tmp_path / "classifier.joblib"
+  regressor_path = tmp_path / "ct-regressor.joblib"
+  classifier_path.write_bytes(b"trusted-classifier")
+  regressor_path.write_bytes(b"trusted-regressor")
+  classifier_hash = hashlib.sha256(classifier_path.read_bytes()).hexdigest()
+  regressor_hash = hashlib.sha256(regressor_path.read_bytes()).hexdigest()
+
+  def fake_load(path):
+    if path.name == classifier_path.name:
+      return FakeAmplificationClassifier()
+    return FakeCtRegressor()
+
+  monkeypatch.setattr(qpcr_curve.joblib, "load", fake_load)
+  return qpcr_curve.QPCRCurvePredictor(
+    classifier_path,
+    classifier_hash,
+    regressor_path,
+    regressor_hash,
+    threshold=threshold,
+  )
+
+
+def test_qpcr_curve_predictor_returns_amplification_and_ct_not_disease(tmp_path, monkeypatch):
+  predictor = _predictor(tmp_path, monkeypatch)
+
+  result = predictor.predict(_records())
+
+  assert result["amplification_detected"].tolist() == [True, False]
+  assert result.loc[0, "predicted_ct"] == 23.4
+  assert np.isnan(result.loc[1, "predicted_ct"])
+  assert result.loc[0, "intended_use"] == "research_only_qpcr_amplification_curve_analysis"
+  assert result.loc[0, "classifier_sha256"] == predictor.classifier_sha256
+
+
+def test_qpcr_curve_predictor_rejects_curve_without_measurements(tmp_path, monkeypatch):
+  predictor = _predictor(tmp_path, monkeypatch)
+  records = _records()
+  records.loc[0, list(qpcr_curve.QPCR_CYCLE_FEATURES)] = np.nan
+
+  with pytest.raises(qpcr_curve.QPCRCurveModelError, match="no usable cycle"):
+    predictor.predict(records)
+
+
+def test_qpcr_curve_predictor_rejects_artifact_checksum_mismatch(tmp_path, monkeypatch):
+  classifier_path = tmp_path / "classifier.joblib"
+  regressor_path = tmp_path / "ct-regressor.joblib"
+  classifier_path.write_bytes(b"classifier")
+  regressor_path.write_bytes(b"regressor")
+  monkeypatch.setattr(qpcr_curve.joblib, "load", lambda _: FakeAmplificationClassifier())
+
+  with pytest.raises(qpcr_curve.QPCRCurveModelError, match="checksum mismatch"):
+    qpcr_curve.QPCRCurvePredictor(
+      classifier_path,
+      "0" * 64,
+      regressor_path,
+      hashlib.sha256(regressor_path.read_bytes()).hexdigest(),
+    )
+
+
+def test_qpcr_curve_predictor_rejects_invalid_threshold(tmp_path):
+  with pytest.raises(qpcr_curve.QPCRCurveModelError, match="between 0 and 1"):
+    qpcr_curve.QPCRCurvePredictor(
+      tmp_path / "classifier.joblib",
+      "0" * 64,
+      tmp_path / "ct-regressor.joblib",
+      "0" * 64,
+      threshold=1.1,
+    )
