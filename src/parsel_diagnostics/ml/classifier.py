@@ -35,8 +35,10 @@ def train_classifier(
   model = build_model(settings)
   model.fit(X_train, y_train)
 
-  # Evaluate only the held-out partition; evaluating the full frame would leak training rows.
-  ivd = evaluate_model(df.loc[X_test.index].copy(), model=model)
+  # Score the fitted artifact only on rows excluded from its training partition.
+  ivd = evaluate_model(
+    df.loc[X_test.index].copy(), model=model, out_of_fold=False, evaluation_basis="holdout"
+  )
 
   model_dir = Path(settings.model_path)
   model_dir.mkdir(parents=True, exist_ok=True)
