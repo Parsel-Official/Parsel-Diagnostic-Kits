@@ -78,7 +78,7 @@ class QPCRCurvePredictor:
         raise QPCRCurveModelError(f"Required qPCR curve metadata is missing: {column}")
 
     cycles = records.loc[:, list(QPCR_CYCLE_FEATURES)].apply(pd.to_numeric, errors="coerce")
-    values = cycles.to_numpy(dtype=np.float32)
+    values = cycles.to_numpy(dtype=np.float32, copy=True)
     values[~np.isfinite(values)] = np.nan
     if np.isnan(values).all(axis=1).any():
       raise QPCRCurveModelError("A qPCR curve contains no usable cycle measurements")
