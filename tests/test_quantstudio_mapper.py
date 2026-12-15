@@ -11,10 +11,7 @@ from parsel_diagnostics.importers.quantstudio_mapper import (
 
 
 def _synthetic_export(cycles=range(1, 41), signal="FAM"):
-    rows = "".join(
-        f"1\t{cycle}\t{float(cycle * 10)}\n"
-        for cycle in cycles
-    )
+    rows = "".join(f"1\t{cycle}\t{float(cycle * 10)}\n" for cycle in cycles)
     content = (
         "* Instrument Type = QuantStudio 5\n"
         "Raw data\n"
@@ -33,6 +30,8 @@ def _map(export, **overrides):
         "instrument_signal_type": "raw_fluorescence",
         "training_signal_type": "raw_fluorescence",
         "signal_compatibility_confirmed": True,
+        "signal_compatibility_reference": "engineering-review-QS5-001",
+        "source_sha256": "a" * 64,
     }
     args.update(overrides)
     return map_quantstudio_raw_to_qpcr_model(export, **args)
@@ -53,13 +52,16 @@ def test_mapper_requires_explicit_well_position_mapping():
         _map(_synthetic_export(), well_position_map={})
 
 
-def test_mapper_creates_exact_40_cycle_model_schema_when_explicitly_authorized():
+def test_mapper_creates_exact_40_cycle_model_schema_and_preserves_provenance():
     mapped = _map(_synthetic_export())
 
     assert len(mapped) == 1
     assert mapped.loc[0, "card"] == "RUN-SYNTHETIC"
     assert mapped.loc[0, "dye"] == "FAM"
     assert mapped.loc[0, "position"] == "A1"
+    assert mapped.loc[0, "instrument_model"] == "QuantStudio 5"
+    assert mapped.loc[0, "filter_set"] == "FAM"
+    assert mapped.loc[0, "source_sha256"] == "a" * 64
     assert [column for column in mapped.columns if column.startswith("Cyc")] == [
         f"Cyc{cycle}" for cycle in range(1, 41)
     ]
@@ -111,10 +113,10 @@ def test_mapper_requires_source_file_sha256():
 
 def test_mapper_rejects_export_without_quantstudio_5_instrument_identity():
     export = parse_quantstudio_export(
-        "* Instrument Type = QuantStudio 3\\n"
-        "Raw data\\n"
-        "Well\\tCycle\\tFAM\\n"
-        + "".join(f"1\\t{cycle}\\t{cycle * 10}\\n" for cycle in range(1, 41))
+        "* Instrument Type = QuantStudio 3\n"
+        "Raw data\n"
+        "Well\tCycle\tFAM\n"
+        + "".join(f"1\t{cycle}\t{cycle * 10}\n" for cycle in range(1, 41))
     )
 
     with pytest.raises(QuantStudioMappingError, match="does not identify"):
