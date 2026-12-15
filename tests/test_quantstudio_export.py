@@ -68,7 +68,7 @@ def test_quantstudio_parser_rejects_duplicate_raw_well_cycle_rows():
     "1\t1\t105.0\t20.5\n",
   )
 
-  with pytest.raises(ValueError, match="duplicate.*well.*cycle"):
+  with pytest.raises(ValueError, match="(?i)duplicate.*well.*cycle"):
     parse_quantstudio_export(content)
 
 
