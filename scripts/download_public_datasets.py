@@ -30,6 +30,10 @@ QPCR_FILES = {
         "url": "https://raw.githubusercontent.com/bbrintz/qPCR-amp-call/main/qpcr_training_data.csv",
         "bytes": 39_852_277,
     },
+    "niger_final.csv": {
+        "url": "https://raw.githubusercontent.com/bbrintz/qPCR-amp-call/main/niger_final.csv",
+        "bytes": 77_948_217,
+    },
 }
 DATAVERSE_METADATA_URL = (
     "https://dataverse.harvard.edu/api/datasets/:persistentId/"
