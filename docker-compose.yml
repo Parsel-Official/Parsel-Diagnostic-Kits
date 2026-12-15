@@ -29,6 +29,11 @@ services:
     env_file: .env
     environment:
       LOG_JSON: "true"
+      MODEL_PATH: /data/models
+      QPCR_CURVE_MANIFEST_PATH: /data/models/qpcr_curve/manifest.json
+      HIV_STANDARD_MANIFEST_PATH: /data/models/hiv_standard/manifest.json
+      ONNX_MODEL_PATH: /data/models/diagnostic_classifier_v1.onnx
+      EDGE_BUNDLE_DIR: /data/edge_bundles
       DATABASE_URL: postgresql://${POSTGRES_USER:-barekat}:${POSTGRES_PASSWORD:-barekat}@postgres:5432/${POSTGRES_DB:-barekat_diagnostics}
       REDIS_URL: redis://:${REDIS_PASSWORD:-barekatredis}@redis:6379/0
       CELERY_BROKER_URL: redis://:${REDIS_PASSWORD:-barekatredis}@redis:6379/1
@@ -63,6 +68,11 @@ services:
       PIPELINE_MODE: simulated
       PIPELINE_WORK_DIR: /data/processed
       LOG_JSON: "true"
+      MODEL_PATH: /data/models
+      QPCR_CURVE_MANIFEST_PATH: /data/models/qpcr_curve/manifest.json
+      HIV_STANDARD_MANIFEST_PATH: /data/models/hiv_standard/manifest.json
+      ONNX_MODEL_PATH: /data/models/diagnostic_classifier_v1.onnx
+      EDGE_BUNDLE_DIR: /data/edge_bundles
       DATABASE_URL: postgresql://${POSTGRES_USER:-barekat}:${POSTGRES_PASSWORD:-barekat}@postgres:5432/${POSTGRES_DB:-barekat_diagnostics}
       REDIS_URL: redis://:${REDIS_PASSWORD:-barekatredis}@redis:6379/0
       CELERY_BROKER_URL: redis://:${REDIS_PASSWORD:-barekatredis}@redis:6379/1
