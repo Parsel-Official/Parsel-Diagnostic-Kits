@@ -3,6 +3,8 @@
 Fixtures here are synthetic. They are not captured from a physical instrument.
 """
 
+import hashlib
+
 import numpy as np
 import pytest
 
@@ -119,3 +121,12 @@ def test_quantstudio_parser_can_return_raw_data_without_amplification_section():
   assert parsed.raw_data is not None
   assert parsed.amplification_data is None
   assert parsed.raw_data["FAM"].tolist() == [100.0, 105.0]
+
+
+
+def test_quantstudio_parser_calculates_hash_from_exact_original_bytes():
+  source = b"\\xef\\xbb\\xbf" + _export_text().encode("utf-8")
+
+  parsed = parse_quantstudio_export(source)
+
+  assert parsed.source_sha256 == hashlib.sha256(source).hexdigest()
