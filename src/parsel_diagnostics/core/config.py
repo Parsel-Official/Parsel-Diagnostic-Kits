@@ -116,19 +116,15 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_production_configuration(self) -> "Settings":
-        """Reject insecure development defaults in every production process."""
-        if self.app_env != "production":
+        """Reject development authentication and bundled secrets outside local development."""
+        if self.app_env == "development":
             return self
 
         problems: list[str] = []
-        if self.qpcr_max_upload_bytes < 1:
-            problems.append("QPCR_MAX_UPLOAD_BYTES must be greater than zero")
         if not self.auth_enabled:
-            problems.append("AUTH_ENABLED must be true")
+            problems.append("AUTH_ENABLED must be true outside development")
         if self.debug:
-            problems.append("DEBUG must be false")
-        if self.pipeline_mode != "production":
-            problems.append("PIPELINE_MODE must be production")
+            problems.append("DEBUG must be false outside development")
         if len(self.secret_key) < 32 or self.secret_key == "dev-secret-change-me-parsel-diagnostics":
             problems.append("SECRET_KEY must be a unique secret of at least 32 characters")
         if len(self.edge_bundle_secret) < 32 or self.edge_bundle_secret == "edge-bundle-dev-secret":
@@ -142,12 +138,18 @@ class Settings(BaseSettings):
             for value in (self.redis_url, self.celery_broker_url, self.celery_result_backend)
         ]
         if any(password is None for password in redis_passwords):
-            problems.append("Redis URLs must include authentication credentials in production")
+            problems.append("Redis URLs must include authentication credentials outside development")
         if any(password == "barekatredis" for password in redis_passwords):
-            problems.append("Redis URLs must not use bundled development credentials in production")
+            problems.append("Redis URLs must not use bundled development credentials")
+
+        if self.app_env == "production":
+            if self.qpcr_max_upload_bytes < 1:
+                problems.append("QPCR_MAX_UPLOAD_BYTES must be greater than zero")
+            if self.pipeline_mode != "production":
+                problems.append("PIPELINE_MODE must be production")
 
         if problems:
-            raise ValueError("Unsafe production configuration: " + "; ".join(problems))
+            raise ValueError("Unsafe non-development configuration: " + "; ".join(problems))
         return self
 
 
