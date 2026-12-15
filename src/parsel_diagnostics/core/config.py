@@ -38,6 +38,8 @@ class Settings(BaseSettings):
 
     # Upload limits
     qpcr_max_upload_bytes: int = 20 * 1024 * 1024
+    qpcr_curve_manifest_path: str = "data/models/qpcr_curve/manifest.json"
+    hiv_standard_manifest_path: str = "data/models/hiv_standard/manifest.json"
 
     # Database
     database_url: str = "postgresql://barekat:barekat@localhost:5432/barekat_diagnostics"
