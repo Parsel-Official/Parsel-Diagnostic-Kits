@@ -18,6 +18,14 @@ Assessment date: 2026-12-13. This inventory distinguishes raw amplification curv
 - Licence: the GitHub repository contains a CC0-1.0 LICENSE and the article states CC0 for the data. The Zenodo record page separately displays CC BY 4.0. The downloader targets the GitHub repository files; retain attribution and re-check the applicable terms before redistributing the Zenodo archive.
 - Limitations: TAC-specific data; transfer to other qPCR instruments, kits, chemistries and laboratories must be tested. `niger_final.csv` has no card/run identifier or instrument provenance fields, so it is suitable only for exploratory out-of-source benchmarking until sample/run independence is established; do not claim it as an independent validation cohort. It is not QuantStudio 5 evidence. The three EQA result workbooks in the archive contain CT summaries only (Well Position, Sample Name, Target Name, CT), not raw cycle curves, so they cannot directly validate the curve classifier. Use card/run-grouped splits for datasets that expose those identifiers; never randomly split wells from the same card across train and test.
 
+### Secondary public-dataset evaluation (2026-12-15)
+
+- A candidate XGBoost classifier and Ct regressor were fitted on the TAC training source using a card-grouped 80/20 holdout; `niger_final.csv` was not used for fitting.
+- Secondary labeled cohort: 108,675 curves; accuracy 99.523%, balanced accuracy 99.369%, sensitivity 99.010%, specificity 99.727%, ROC-AUC 0.999828, PR-AUC 0.999517.
+- Ct regression on 30,901 truth-positive curves: MAE 0.780 cycles, RMSE 1.120 cycles, R² 0.9583.
+- This is an exploratory secondary benchmark only. The file does not expose reliable run/card/instrument identifiers; sample/run independence is unverified. It is TAC data, not QuantStudio 5 evidence. See [public secondary evaluation report](evidence/qpcr_public_secondary_evaluation.md) and machine-readable [metrics](evidence/qpcr_public_secondary_metrics.json).
+- Formal product TRL remains TRL 4; these offline public-data metrics do not demonstrate an integrated prototype in a relevant laboratory environment.
+
 ## 2. artus HIV-1 qPCR
 
 - Harvard Dataverse: https://doi.org/10.7910/DVN/0QQNPF
