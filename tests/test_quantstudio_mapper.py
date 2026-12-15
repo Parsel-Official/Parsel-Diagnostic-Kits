@@ -1,5 +1,7 @@
 """Tests for explicit QuantStudio-to-model mapping; all inputs are synthetic."""
 
+import hashlib
+
 import numpy as np
 import pytest
 
@@ -31,7 +33,6 @@ def _map(export, **overrides):
         "training_signal_type": "raw_fluorescence",
         "signal_compatibility_confirmed": True,
         "signal_compatibility_reference": "engineering-review-QS5-001",
-        "source_sha256": "a" * 64,
     }
     args.update(overrides)
     return map_quantstudio_raw_to_qpcr_model(export, **args)
@@ -61,7 +62,10 @@ def test_mapper_creates_exact_40_cycle_model_schema_and_preserves_provenance():
     assert mapped.loc[0, "position"] == "A1"
     assert mapped.loc[0, "instrument_model"] == "QuantStudio 5"
     assert mapped.loc[0, "filter_set"] == "FAM"
-    assert mapped.loc[0, "source_sha256"] == "a" * 64
+    assert mapped.loc[0, "source_sha256"] == hashlib.sha256(
+        ("* Instrument Type = QuantStudio 5\nRaw data\nWell\tCycle\tFAM\n"
+         + "".join(f"1\t{cycle}\t{cycle * 10.0}\n" for cycle in range(1, 41))).encode()
+    ).hexdigest()
     assert [column for column in mapped.columns if column.startswith("Cyc")] == [
         f"Cyc{cycle}" for cycle in range(1, 41)
     ]
@@ -106,12 +110,7 @@ def test_mapper_requires_a_signal_compatibility_review_reference():
         _map(_synthetic_export(), signal_compatibility_reference="")
 
 
-def test_mapper_requires_source_file_sha256():
-    with pytest.raises(QuantStudioMappingError, match="source-file SHA-256"):
-        _map(_synthetic_export(), source_sha256="not-a-hash")
-
-
-def test_mapper_rejects_export_without_quantstudio_5_instrument_identity():
+ def test_mapper_rejects_export_without_quantstudio_5_instrument_identity():
     export = parse_quantstudio_export(
         "* Instrument Type = QuantStudio 3\n"
         "Raw data\n"
