@@ -61,7 +61,7 @@ jobs:
       - name: Record MinIO image digest
         run: |
           docker compose pull minio
-          docker image inspect cgr.dev/chainguard/minio:latest --format '{{index .RepoDigests 0}}'
+          docker image inspect cgr.dev/chainguard/minio@sha256:f6ecf956e424c4c2e1fc441a1066a49bf6fc941712572799185bc9670a595990 --format '{{index .RepoDigests 0}}'
 
       - name: Build and start the complete stack
         run: docker compose up -d --build
