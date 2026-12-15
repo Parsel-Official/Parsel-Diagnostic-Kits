@@ -85,8 +85,7 @@ jobs:
           docker compose logs --no-color --tail=200
           MINIO_ID="$(docker compose ps -q minio)"
           if [ -n "$MINIO_ID" ]; then
-            docker inspect --format '{{json .State.Health}}' "$MINIO_ID" || true
-            docker exec "$MINIO_ID" curl -v --max-time 3 http://127.0.0.1:9000/minio/health/live || true
+            docker inspect --format '{{json .State}}' "$MINIO_ID" || true
           fi
 
       - name: Stop stack and remove ephemeral volumes
