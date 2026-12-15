@@ -97,3 +97,25 @@ def test_mapper_rejects_missing_well_positions():
 
     with pytest.raises(QuantStudioMappingError, match="missing from the explicit"):
         _map(export)
+
+
+def test_mapper_requires_a_signal_compatibility_review_reference():
+    with pytest.raises(QuantStudioMappingError, match="review reference"):
+        _map(_synthetic_export(), signal_compatibility_reference="")
+
+
+def test_mapper_requires_source_file_sha256():
+    with pytest.raises(QuantStudioMappingError, match="source-file SHA-256"):
+        _map(_synthetic_export(), source_sha256="not-a-hash")
+
+
+def test_mapper_rejects_export_without_quantstudio_5_instrument_identity():
+    export = parse_quantstudio_export(
+        "* Instrument Type = QuantStudio 3\\n"
+        "Raw data\\n"
+        "Well\\tCycle\\tFAM\\n"
+        + "".join(f"1\\t{cycle}\\t{cycle * 10}\\n" for cycle in range(1, 41))
+    )
+
+    with pytest.raises(QuantStudioMappingError, match="does not identify"):
+        _map(export)
