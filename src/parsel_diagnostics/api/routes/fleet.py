@@ -23,6 +23,23 @@ from parsel_diagnostics.services.fleet_service import FleetError, FleetService
 router = APIRouter(prefix="/fleet")
 
 
+def _resolve_published_model_path(
+  requested_path: str,
+  model_root: str | Path,
+  published_paths: list[str],
+) -> Path:
+  """Resolve downloads only to existing ONNX files in published edge bundles."""
+  root = Path(model_root).resolve()
+  file_path = Path(requested_path).resolve()
+  if not file_path.is_relative_to(root) or file_path.suffix.lower() != ".onnx":
+    raise HTTPException(status_code=404, detail="Model file not found")
+  if not any(Path(candidate).resolve() == file_path for candidate in published_paths):
+    raise HTTPException(status_code=404, detail="Model file not found")
+  if not file_path.is_file():
+    raise HTTPException(status_code=404, detail="Model file not found")
+  return file_path
+
+
 def _actor(user: CurrentUser) -> dict:
   return {
     "actor_id": str(user.id),
@@ -108,22 +125,16 @@ def download_model(
   user: CurrentUser = Depends(require_permission(Permission.EDGE_OPERATE)),
 ):
   _ = user
-  root = Path(get_settings().edge_bundle_dir).resolve()
-  file_path = Path(path).resolve()
-  if not file_path.is_relative_to(root) or file_path.suffix.lower() != ".onnx":
-    raise HTTPException(status_code=404, detail="Model file not found")
-
   published_releases = (
     db.query(FleetModelRelease)
     .filter(FleetModelRelease.status == "published")
     .all()
   )
-  is_published_release = any(
-    Path(release.onnx_path).resolve() == file_path for release in published_releases
+  file_path = _resolve_published_model_path(
+    path,
+    get_settings().edge_bundle_dir,
+    [release.onnx_path for release in published_releases],
   )
-  if not is_published_release or not file_path.is_file():
-    raise HTTPException(status_code=404, detail="Model file not found")
-
   return FileResponse(file_path, filename=file_path.name, media_type="application/octet-stream")
 
 
