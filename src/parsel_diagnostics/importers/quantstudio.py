@@ -7,7 +7,6 @@ signals to a trained model schema or assert equivalence with training data.
 from __future__ import annotations
 
 import csv
-import io
 from dataclasses import dataclass
 
 import numpy as np
