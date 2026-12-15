@@ -107,3 +107,18 @@ def test_manifest_path_fails_closed_for_missing_or_external_paths(tmp_path):
     with pytest.raises(HTTPException) as external_exc:
         research_models._manifest_path(str(external_manifest), "qPCR-CURVE")
     assert external_exc.value.status_code == 503
+
+
+def test_manifest_path_accepts_files_inside_configured_model_directory(tmp_path, monkeypatch):
+    model_root = tmp_path / "models"
+    model_root.mkdir()
+    manifest = model_root / "qpcr_curve" / "manifest.json"
+    manifest.parent.mkdir()
+    manifest.write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(
+        research_models,
+        "get_settings",
+        lambda: SimpleNamespace(model_path=str(model_root)),
+    )
+
+    assert research_models._manifest_path(str(manifest), "qPCR-CURVE") == manifest.resolve()
