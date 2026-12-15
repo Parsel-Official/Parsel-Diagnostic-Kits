@@ -4,7 +4,7 @@ from functools import lru_cache
 from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -44,10 +44,16 @@ class Settings(BaseSettings):
     # Database
     database_url: str = "postgresql://barekat:barekat@localhost:5432/barekat_diagnostics"
 
+    # Compose interpolation values also live in .env; the app uses DATABASE_URL.
+    postgres_user: str | None = None
+    postgres_password: SecretStr | None = Field(default=None, exclude=True, repr=False)
+    postgres_db: str | None = None
+
     # Redis & Celery
     redis_url: str = "redis://localhost:6379/0"
     celery_broker_url: str = "redis://localhost:6379/1"
     celery_result_backend: str = "redis://localhost:6379/2"
+    redis_password: SecretStr | None = Field(default=None, exclude=True, repr=False)
 
     # Object Storage
     s3_endpoint: str = "http://localhost:9000"

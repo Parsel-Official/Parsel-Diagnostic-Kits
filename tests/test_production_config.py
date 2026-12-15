@@ -55,3 +55,26 @@ def test_production_settings_reject_bundled_redis_password():
             celery_broker_url="redis://:barekatredis@redis.internal:6379/1",
             celery_result_backend="redis://:barekatredis@redis.internal:6379/2",
         )
+
+
+def test_compose_credentials_in_shared_env_file_are_accepted(tmp_path):
+    env_file = tmp_path / ".env"
+    env_file.write_text(
+        "\n".join(
+            [
+                "APP_ENV=development",
+                "POSTGRES_USER=barekat",
+                "POSTGRES_PASSWORD=barekat",
+                "POSTGRES_DB=barekat_diagnostics",
+                "REDIS_PASSWORD=barekatredis",
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    settings = Settings(_env_file=env_file)
+
+    assert settings.postgres_user == "barekat"
+    assert settings.postgres_db == "barekat_diagnostics"
+    assert settings.postgres_password.get_secret_value() == "barekat"
+    assert settings.redis_password.get_secret_value() == "barekatredis"
