@@ -30,7 +30,6 @@ def map_quantstudio_raw_to_qpcr_model(
     training_signal_type: str,
     signal_compatibility_confirmed: bool = False,
     signal_compatibility_reference: str = "",
-    source_sha256: str = "",
 ) -> pd.DataFrame:
     """Map one explicitly selected raw filter set to the model's 40-cycle schema.
 
@@ -52,10 +51,8 @@ def map_quantstudio_raw_to_qpcr_model(
         raise QuantStudioMappingError("Run ID, filter set, and dye must be explicitly provided")
     if not signal_compatibility_reference.strip():
         raise QuantStudioMappingError("A review reference for signal compatibility is required")
-    if len(source_sha256) != 64 or any(
-        char not in "0123456789abcdefABCDEF" for char in source_sha256
-    ):
-        raise QuantStudioMappingError("A full source-file SHA-256 is required for provenance")
+    if len(export.source_sha256) != 64:
+        raise QuantStudioMappingError("Parsed source-file SHA-256 is unavailable")
 
     instrument_model = export.header.get("Instrument Type", "").strip()
     if instrument_model.casefold() != "quantstudio 5":
@@ -122,7 +119,7 @@ def map_quantstudio_raw_to_qpcr_model(
             "filter_set": filter_set,
             "instrument_signal_type": instrument_signal_type.strip(),
             "signal_compatibility_reference": signal_compatibility_reference.strip(),
-            "source_sha256": source_sha256.casefold(),
+            "source_sha256": export.source_sha256.casefold(),
         }
         record.update(
             {
