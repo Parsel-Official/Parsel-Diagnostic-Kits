@@ -1,0 +1,99 @@
+"""Tests for explicit QuantStudio-to-model mapping; all inputs are synthetic."""
+
+import numpy as np
+import pytest
+
+from parsel_diagnostics.importers.quantstudio import parse_quantstudio_export
+from parsel_diagnostics.importers.quantstudio_mapper import (
+    QuantStudioMappingError,
+    map_quantstudio_raw_to_qpcr_model,
+)
+
+
+def _synthetic_export(cycles=range(1, 41), signal="FAM"):
+    rows = "".join(
+        f"1\t{cycle}\t{float(cycle * 10)}\n"
+        for cycle in cycles
+    )
+    content = (
+        "* Instrument Type = QuantStudio 5\n"
+        "Raw data\n"
+        f"Well\tCycle\t{signal}\n"
+        f"{rows}"
+    )
+    return parse_quantstudio_export(content)
+
+
+def _map(export, **overrides):
+    args = {
+        "run_id": "RUN-SYNTHETIC",
+        "filter_set": "FAM",
+        "dye": "FAM",
+        "well_position_map": {1: "A1"},
+        "instrument_signal_type": "raw_fluorescence",
+        "training_signal_type": "raw_fluorescence",
+        "signal_compatibility_confirmed": True,
+    }
+    args.update(overrides)
+    return map_quantstudio_raw_to_qpcr_model(export, **args)
+
+
+def test_mapper_requires_explicit_signal_compatibility_confirmation():
+    with pytest.raises(QuantStudioMappingError, match="independently confirmed"):
+        _map(_synthetic_export(), signal_compatibility_confirmed=False)
+
+
+def test_mapper_rejects_mismatched_instrument_and_training_signal_types():
+    with pytest.raises(QuantStudioMappingError, match="does not match"):
+        _map(_synthetic_export(), training_signal_type="delta_rn")
+
+
+def test_mapper_requires_explicit_well_position_mapping():
+    with pytest.raises(QuantStudioMappingError, match="position map"):
+        _map(_synthetic_export(), well_position_map={})
+
+
+def test_mapper_creates_exact_40_cycle_model_schema_when_explicitly_authorized():
+    mapped = _map(_synthetic_export())
+
+    assert len(mapped) == 1
+    assert mapped.loc[0, "card"] == "RUN-SYNTHETIC"
+    assert mapped.loc[0, "dye"] == "FAM"
+    assert mapped.loc[0, "position"] == "A1"
+    assert [column for column in mapped.columns if column.startswith("Cyc")] == [
+        f"Cyc{cycle}" for cycle in range(1, 41)
+    ]
+    assert mapped.loc[0, "Cyc1"] == 10.0
+    assert mapped.loc[0, "Cyc40"] == 400.0
+
+
+def test_mapper_rejects_missing_or_extra_cycles_without_padding_or_truncation():
+    export = _synthetic_export(cycles=list(range(1, 40)) + [41])
+
+    with pytest.raises(QuantStudioMappingError, match="exactly cycles 1-40"):
+        _map(export)
+
+
+def test_mapper_rejects_missing_selected_filter_set():
+    with pytest.raises(QuantStudioMappingError, match="filter set"):
+        _map(_synthetic_export(signal="ROX"))
+
+
+def test_mapper_rejects_missing_or_non_finite_signal_values():
+    export = _synthetic_export()
+    export.raw_data.loc[0, "FAM"] = np.nan
+
+    with pytest.raises(QuantStudioMappingError, match="non-finite"):
+        _map(export)
+
+
+def test_mapper_rejects_missing_well_positions():
+    export = parse_quantstudio_export(
+        "* Instrument Type = QuantStudio 5\n"
+        "Raw data\n"
+        "Well\tCycle\tFAM\n"
+        + "".join(f"2\t{cycle}\t{cycle * 10}\n" for cycle in range(1, 41))
+    )
+
+    with pytest.raises(QuantStudioMappingError, match="missing from the explicit"):
+        _map(export)
