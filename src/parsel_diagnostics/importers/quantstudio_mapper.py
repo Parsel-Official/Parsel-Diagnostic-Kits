@@ -29,12 +29,14 @@ def map_quantstudio_raw_to_qpcr_model(
     instrument_signal_type: str,
     training_signal_type: str,
     signal_compatibility_confirmed: bool = False,
+    signal_compatibility_reference: str = "",
+    source_sha256: str = "",
 ) -> pd.DataFrame:
     """Map one explicitly selected raw filter set to the model's 40-cycle schema.
 
-    Callers must supply an explicit well-number-to-position mapping and an
-    independently reviewed signal-compatibility confirmation. No automatic
-    filter-set/dye inference or cycle padding/truncation is performed.
+    Callers must supply an explicit well-number-to-position mapping, a
+    traceable signal-compatibility review reference, and the source-file hash.
+    No automatic filter-set/dye inference or cycle padding/truncation occurs.
     """
     if not signal_compatibility_confirmed:
         raise QuantStudioMappingError(
@@ -48,6 +50,18 @@ def map_quantstudio_raw_to_qpcr_model(
         )
     if not run_id.strip() or not filter_set.strip() or not dye.strip():
         raise QuantStudioMappingError("Run ID, filter set, and dye must be explicitly provided")
+    if not signal_compatibility_reference.strip():
+        raise QuantStudioMappingError("A review reference for signal compatibility is required")
+    if len(source_sha256) != 64 or any(
+        char not in "0123456789abcdefABCDEF" for char in source_sha256
+    ):
+        raise QuantStudioMappingError("A full source-file SHA-256 is required for provenance")
+
+    instrument_model = export.header.get("Instrument Type", "").strip()
+    if instrument_model.casefold() != "quantstudio 5":
+        raise QuantStudioMappingError(
+            "Export metadata does not identify the configured QuantStudio 5 model"
+        )
     if not well_position_map:
         raise QuantStudioMappingError("An explicit well-number-to-position map is required")
     if export.raw_data is None:
@@ -60,9 +74,9 @@ def map_quantstudio_raw_to_qpcr_model(
         raise QuantStudioMappingError(
             f"Selected QuantStudio filter set or required columns are missing: {sorted(missing)}"
         )
-
     if raw["Well"].isna().any() or raw["Cycle"].isna().any():
         raise QuantStudioMappingError("Well and Cycle identifiers must not be missing")
+
     raw["Well"] = pd.to_numeric(raw["Well"], errors="coerce")
     raw["Cycle"] = pd.to_numeric(raw["Cycle"], errors="coerce")
     if raw[["Well", "Cycle"]].isna().any().any():
@@ -104,6 +118,11 @@ def map_quantstudio_raw_to_qpcr_model(
             "card": run_id,
             "dye": dye,
             "position": str(well_position_map[well]).strip(),
+            "instrument_model": instrument_model,
+            "filter_set": filter_set,
+            "instrument_signal_type": instrument_signal_type.strip(),
+            "signal_compatibility_reference": signal_compatibility_reference.strip(),
+            "source_sha256": source_sha256.casefold(),
         }
         record.update(
             {
@@ -113,7 +132,17 @@ def map_quantstudio_raw_to_qpcr_model(
         )
         output.append(record)
 
-    provenance_columns = [\n        "instrument_model",\n        "filter_set",\n        "instrument_signal_type",\n        "signal_compatibility_reference",\n        "source_sha256",\n    ]\n    result = pd.DataFrame(\n        output, columns=list(QPCR_CURVE_METADATA) + provenance_columns + list(QPCR_CYCLE_FEATURES)\n    )
+    provenance_columns = [
+        "instrument_model",
+        "filter_set",
+        "instrument_signal_type",
+        "signal_compatibility_reference",
+        "source_sha256",
+    ]
+    result = pd.DataFrame(
+        output,
+        columns=list(QPCR_CURVE_METADATA) + provenance_columns + list(QPCR_CYCLE_FEATURES),
+    )
     if result.empty:
         raise QuantStudioMappingError("No complete QuantStudio wells are available for mapping")
     return result
