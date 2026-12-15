@@ -69,12 +69,17 @@ def test_qpcr_curve_predictor_returns_amplification_and_ct_not_disease(tmp_path,
   assert result.loc[0, "classifier_threshold"] == 0.5
 
 
-def test_qpcr_curve_predictor_rejects_curve_without_measurements(tmp_path, monkeypatch):
+@pytest.mark.parametrize("invalid_value", [np.nan, np.inf, -np.inf, "not-a-number"])
+def test_qpcr_curve_predictor_rejects_incomplete_or_non_finite_curves(
+  tmp_path, monkeypatch, invalid_value
+):
   predictor = _predictor(tmp_path, monkeypatch)
   records = _records()
-  records.loc[0, list(qpcr_curve.QPCR_CYCLE_FEATURES)] = np.nan
+  if isinstance(invalid_value, str):
+    records["Cyc20"] = records["Cyc20"].astype(object)
+  records.loc[0, "Cyc20"] = invalid_value
 
-  with pytest.raises(qpcr_curve.QPCRCurveModelError, match="no usable cycle"):
+  with pytest.raises(qpcr_curve.QPCRCurveModelError, match="40 finite cycle measurements"):
     predictor.predict(records)
 
 

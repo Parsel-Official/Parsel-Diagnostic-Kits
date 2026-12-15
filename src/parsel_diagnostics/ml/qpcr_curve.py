@@ -116,12 +116,12 @@ class QPCRCurvePredictor:
 
     cycles = records.loc[:, list(QPCR_CYCLE_FEATURES)].apply(pd.to_numeric, errors="coerce")
     values = cycles.to_numpy(dtype=np.float32, copy=True)
-    values[~np.isfinite(values)] = np.nan
-    if np.isnan(values).all(axis=1).any():
-      raise QPCRCurveModelError("A qPCR curve contains no usable cycle measurements")
+    if not np.isfinite(values).all():
+      raise QPCRCurveModelError(
+        "Every qPCR curve must contain 40 finite cycle measurements"
+      )
 
-    with np.errstate(all="ignore"):
-      baseline = np.nanmin(values, axis=1, keepdims=True)
+    baseline = np.min(values, axis=1, keepdims=True)
     normalized = values - baseline + 1.0
     return normalized.astype(np.float32)
 
