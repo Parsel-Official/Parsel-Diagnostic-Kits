@@ -24,6 +24,7 @@ class Settings(BaseSettings):
 
     # Auth / Security
     auth_enabled: bool = False
+    legacy_diagnostic_api_enabled: bool = True
     secret_key: str = "dev-secret-change-me-parsel-diagnostics"
     access_token_expire_minutes: int = 480
     audit_retention_years: int = 7
@@ -123,6 +124,8 @@ class Settings(BaseSettings):
         problems: list[str] = []
         if not self.auth_enabled:
             problems.append("AUTH_ENABLED must be true outside development")
+        if self.legacy_diagnostic_api_enabled:
+            problems.append("LEGACY_DIAGNOSTIC_API_ENABLED must be false outside development")
         if self.debug:
             problems.append("DEBUG must be false outside development")
         if len(self.secret_key) < 32 or self.secret_key == "dev-secret-change-me-parsel-diagnostics":
