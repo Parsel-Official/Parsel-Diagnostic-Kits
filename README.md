@@ -1,6 +1,9 @@
 # Parsel-Diagnostic-Kits
 
-Goal: develop intelligent software for analyzing raw diagnostic kit data (such as qPCR, sequencing or spectroscopy data) for accurate and rapid disease diagnosis.
+Goal: develop a research-use-only (RUO) software platform for importing, quality-checking, and analyzing selected qPCR research data. Current QPCR-CURVE and HIV-DILUTION modules do not make disease diagnoses.
+
+> **Current validation boundary — Research Use Only (RUO):** The current models are not clinically validated. Do not use them for screening, diagnosis, treatment decisions, patient reports, or patient viral-load estimation. The /diagnosis/* and advanced DSS sections below describe legacy prototype/roadmap capabilities, not approved clinical functionality.
+
 
 ## Infrastructure Architecture
 
@@ -29,19 +32,19 @@ Goal: develop intelligent software for analyzing raw diagnostic kit data (such a
 
 ## Inputs
 
-Raw sensor data, kit calibration information, and patient ID.
+Research qPCR curve files and standard-dilution datasets with provenance metadata. Patient identifiers are not required or permitted in the research-only model endpoints.
 
 ## Processing
 
-Preprocessing (noise removal, normalization), extraction of key features (such as the Ct value in qPCR), and use of a trained classification model (such as SVM, Random Forest or a neural network) for the final decision (positive/negative).
+Preprocessing and quality checks, followed by research-only amplification-pattern classification and Ct estimation for supported qPCR curves. The HIV-DILUTION module estimates log10 concentration only for standard-dilution rows explicitly marked type=std.
 
 ## Outputs
 
-Diagnosis report, model confidence level, and an alert if unreliable data is present (automatic quality control).
+Research analysis output, model probability, estimated Ct or standard-dilution log10 concentration, and invalid-input / data-quality flags. These outputs are not disease diagnoses and must not be used for patient reporting.
 
 ## Key Constraints
 
-High accuracy and specificity (Sensitivity/Specificity), short processing time for clinical use, ability to run on devices with limited processing power, and robustness against noise and laboratory variations.
+Pre-specified analytical performance, reproducible processing, bounded inference latency in the intended research environment, operation on constrained hardware where required, and robustness to documented signal-quality variations. Clinical performance has not been established.
 
 ## Quick Start
 
@@ -83,6 +86,8 @@ Infrastructure documentation: [docs/INFRASTRUCTURE.md](docs/INFRASTRUCTURE.md)
 | GET | `/api/v1/audit/` | Audit log |
 | GET | `/api/v1/dashboard/summary` | Operator dashboard summary |
 | POST | `/api/v1/ml/evaluate-pilot` | Se/Sp + CI on pilot data |
+| POST | /api/v1/research-models/qpcr-curve | Research-only qPCR amplification-pattern classification and Ct estimation |
+| POST | /api/v1/research-models/hiv-dilution | Research-only log10 concentration estimates for type=std dilution rows only |
 | GET | `/dashboard` | Laboratory operator UI |
 
 ## Phase 3 — Edge / Fleet / Multi-center
