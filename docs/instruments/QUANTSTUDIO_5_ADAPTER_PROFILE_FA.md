@@ -95,3 +95,27 @@ instrument_vendor, instrument_model, software_name, software_version, run_id, pl
 1. [Thermo Fisher — QuantStudio Design and Analysis Software Command-Line Application User Guide, MAN0010409](https://documents.thermofisher.com/TFS-Assets/LSG/manuals/MAN0010409_QuantStudio_CLA_UG.pdf)
 2. [QuantStudio Design and Analysis Desktop Software User Guide, MAN0010408](https://warwick.ac.uk/fac/sci/lifesci/tic/genomics/rtpcr/man0010408_quantstudiodesign_analysis_desktop_software_ug.pdf)
 3. [نمونه فهرست عرضه QuantStudio 5 در بازار ایران — مبناژن](https://www.mabnamed.com/products/1451)
+
+## 9. مشخصات استخراج مستندشده از راهنمای سازنده
+
+بر اساس راهنمای Thermo Fisher با شماره انتشار MAN0010409، نرم‌افزار QuantStudio Design and Analysis می‌تواند از فایل آزمایش `.eds` خروجی متنی tab-delimited و خروجی RDML تولید کند. در خروجی متنی، بخش‌های داده از یکدیگر تفکیک شده‌اند و ستون‌ها ممکن است با تنظیمات export سفارشی یا حذف شوند.
+
+### 9.1 بخش Raw data
+
+- ستون‌های کلیدی: `Well`، `Cycle` و یک یا چند ستون Filter Set.
+- هر ردیف، یک well و یک cycle را توصیف می‌کند.
+- مقادیر این بخش، قرائت‌های فلورسانس خام و پیش از normalization با passive reference هستند.
+
+### 9.2 بخش Amplification data
+
+- ستون‌های کلیدی: `Well`، `Cycle`، `Target Name` و `Rn`.
+- ستون `Delta Rn` در صورت وجود، داده baseline-compensated را ارائه می‌کند.
+- این بخش داده پردازش‌شده است و نباید با Raw data ادغام یا جایگزین شود.
+
+### 9.3 وضعیت Parser
+
+ماژول `parsel_diagnostics.importers.quantstudio` اکنون بخش‌های Raw data و Amplification data را جداگانه استخراج می‌کند، metadata هدر را نگه می‌دارد، ستون‌های Well/Cycle و اندازه‌گیری‌ها را اعتبارسنجی می‌کند و ردیف‌های تکراری Well/Cycle را رد می‌کند. مقادیر خالی Delta Rn به‌صورت missing باقی می‌مانند.
+
+تست‌های فعلی بر اساس fixtureهای synthetic ساخته‌شده از مشخصات منتشرشده هستند؛ این تست‌ها **اعتبارسنجی با فایل واقعی دستگاه نیستند**. Parser هنوز به مدل QPCR-CURVE متصل نشده است. نگاشت Filter Set به dye، انتخاب نوع سیگنال سازگار با داده آموزش، و بررسی تعداد/توالی چرخه‌ها باید جداگانه و با شواهد انجام شوند.
+
+منبع: Thermo Fisher Scientific, *QuantStudio Design and Analysis Software — Command-Line Application for QuantStudio 3 and 5*, MAN0010409, Chapter 3, pp. 26–33.
