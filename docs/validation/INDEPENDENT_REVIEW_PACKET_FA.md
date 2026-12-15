@@ -14,18 +14,19 @@
 
 در صورت نیاز، بازبینی فنی نرم‌افزار و بازبینی روش آزمایشگاهی می‌توانند توسط دو متخصص مستقل انجام شوند.
 
-## ۳. مدارک قابل بررسی
+## ?. ????? ???? ?????
 
 1. docs/product/INTENDED_USE_AND_PRODUCT_BOUNDARY_FA.md
 2. docs/TRL_ASSESSMENT.md
 3. docs/evidence/qpcr_signal_semantics_compatibility_assessment.md
 4. docs/evidence/quantstudio7pro_cross_platform_signal_compatibility_2026-12-15_FA.md
-5. docs/evidence/pcrredux_human_consensus_stress_test_2026-12-15_FA.md
-6. docs/validation/RELEVANT_LAB_VALIDATION_PROTOCOL_FA.md
-7. docs/evidence/trl5_software_relevant_environment_execution_2026-12-15_FA.md
-8. کد mapper و تست‌ها در commit مربوطه؛
-9. گزارش CI و manifest/hash مدل‌های مورد ارزیابی؛
-10. docs/evidence/s3_storage_backend_migration_2026-12-15_FA.md (مجوز و backend ذخیره‌سازی).
+5. docs/evidence/quantstudio5_public_example_fixture_signal_validation_2026-12-15_FA.md
+6. docs/evidence/pcrredux_human_consensus_stress_test_2026-12-15_FA.md
+7. docs/validation/RELEVANT_LAB_VALIDATION_PROTOCOL_FA.md
+8. docs/evidence/trl5_software_relevant_environment_execution_2026-12-15_FA.md
+9. ?? mapper ? ?????? ?? commit ???????
+10. ????? CI ? manifest/hash ??????? ???? ????????
+11. docs/evidence/s3_storage_backend_migration_2026-12-15_FA.md (???? ? backend ??????????).
 
 ## ۴. چک‌لیست بازبین
 
