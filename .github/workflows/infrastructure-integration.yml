@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   compose-stack:
-    name: Docker Compose integration (PostgreSQL, Redis, MinIO)
+    name: Docker Compose integration (PostgreSQL, Redis, S3-compatible Silo)
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -45,7 +45,7 @@ jobs:
           REDIS_URL=redis://:barekatredis@redis:6379/0
           CELERY_BROKER_URL=redis://:barekatredis@redis:6379/1
           CELERY_RESULT_BACKEND=redis://:barekatredis@redis:6379/2
-          S3_ENDPOINT=http://minio:9000
+          S3_ENDPOINT=http://silo:9000
           S3_ACCESS_KEY=barekat
           S3_SECRET_KEY=barekatsecret
           S3_BUCKET=barekat-diagnostics
@@ -61,7 +61,7 @@ jobs:
       - name: Build and start the complete stack
         run: docker compose up -d --build
 
-      - name: Verify PostgreSQL, Redis, MinIO, API, and Celery worker
+      - name: Verify PostgreSQL, Redis, S3-compatible storage, API, and Celery worker
         env:
           DATABASE_URL: postgresql://barekat:barekat@127.0.0.1:5432/barekat_diagnostics
           REDIS_URL: redis://:barekatredis@127.0.0.1:6379/0

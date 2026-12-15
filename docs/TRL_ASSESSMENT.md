@@ -27,7 +27,7 @@ Regression tests: `tests/test_curve_validation.py`.
 |---|---|---|
 | 1 | **Real data.** `data/pilot/pilot_qpcr.csv` is tagged `pilot_lab_anonymized` but is perfectly separable at Ct 30 (neg ≥ 30.2, pos ≤ 29.99) and nothing documents its origin. Treat it as synthetic unless its lab provenance can be shown. | Relevant-environment validation needs independent ground truth (e.g. reference-method results) |
 | 2 | Real instrument exports (QuantStudio/CFX/LightCycler/Rotor-Gene RDML/CSV) run through `importers/` with a reference method comparison | Simulator ≠ optics, chemistry, inhibition in real matrices |
-| 3 | Integrated stack run (Postgres + Redis + MinIO via `docker compose`) with the API under load | Tests use SQLite/mocks; Docker daemon was not running in this session |
+| 3 | Integrated stack run (Postgres + Redis + Silo (MinIO-compatible fork) via `docker compose`) with the API under load | Tests use SQLite/mocks; Docker daemon was not running in this session |
 | 4 | `ml/evaluation.py::evaluate_model` overall metrics (used by registry quality gates) are in-sample | Promotion gate can pass on resubstitution numbers |
 | 5 | Committed `registry.json` lists `v3` with placeholder hashes (`abc`, `def`) and a missing file; test suite rewrites this tracked file | Misleading traceability record |
 | 6 | Curve model is not in the real registry; run `train_curve_classifier` on validated data first | Harness used a sandbox registry |
@@ -78,7 +78,7 @@ A controlled software integration exercise was completed for both research modul
 - HIV-DILUTION: the public standard-dilution model was retrained (480 rows, 122 run groups, zero train/holdout run overlap); 25 type=std rows passed through the HTTP research endpoint and type=ukn was rejected with HTTP 422.
 - Both endpoint smoke tests used a temporary model bundle, an in-memory SQLite audit database, and checksum-verified manifests. The audit hash chain verified in both tests. Temporary bundles were removed after the tests; no production model was promoted.
 - Local full suite: 149 passed, 2 skipped. CI run #143 for documentation commit fa0af36: Lint and public archive audit completed successfully; Unit tests were still in progress at the time of this update. Ruff 0.8.2 check and docker compose config --quiet passed.
-- Docker Compose services were not started because the Docker Engine was unavailable on the workstation. The API smoke tests used SQLite, not the deployment PostgreSQL/Redis/MinIO stack.
+- Docker Compose services were not started because the Docker Engine was unavailable on the workstation. The API smoke tests used SQLite, not the deployment PostgreSQL/Redis/Silo stack.
 
 Full execution record and hashes: docs/evidence/trl5_software_relevant_environment_execution_2026-12-15_FA.md.
 
@@ -92,7 +92,7 @@ Full execution record and hashes: docs/evidence/trl5_software_relevant_environme
 - The Ct regressor showed MAE 2.2459 cycles and only 5.56% within ±2 cycles; it is not accepted for operational Ct reporting.
 - A separate PCRedux set of 384 40-cycle curves with unanimous three-rater labels was screened. Instrument/dye/passive-reference semantics were absent; unadjusted inference returned all-positive predictions. This is a signal-domain stress test, not a formal performance estimate.
 - QuantStudio mapper now supports an explicitly supplied passive-reference filter set and reporter/reference division. It does not infer dye/filter mappings and still requires a compatibility review reference.
-- Docker Compose now includes a one-shot Alembic migration service, service health checks, Redis authentication, and a MinIO object-storage path. A dedicated GitHub Actions workflow runs PostgreSQL/Redis/MinIO/API/Celery round-trip checks. This is an integration environment, not production deployment.
+- Docker Compose now includes a one-shot Alembic migration service, service health checks, Redis authentication, and a Silo (MinIO-compatible fork) object-storage path. A dedicated GitHub Actions workflow runs PostgreSQL/Redis/Silo/API/Celery round-trip checks. This is an integration environment, not production deployment.
 - Drafts prepared: docs/validation/RELEVANT_LAB_VALIDATION_PROTOCOL_FA.md and docs/validation/INDEPENDENT_REVIEW_PACKET_FA.md.
 - Exact QS5 full-run export, relevant-laboratory execution, orthogonal reference method, independent reviewer sign-off, and production deployment review remain open.
 

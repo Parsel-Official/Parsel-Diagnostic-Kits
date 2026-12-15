@@ -79,7 +79,7 @@ def check_redis(label: str, url: str) -> dict:
         client.close()
 
 
-def check_minio() -> dict:
+def check_s3_storage() -> dict:
     client = boto3.client(
         "s3",
         endpoint_url=settings.s3_endpoint,
@@ -111,7 +111,7 @@ def check_minio() -> dict:
             last_error = str(exc)
             time.sleep(2)
     else:
-        raise RuntimeError(f"MinIO did not become ready: {last_error}")
+        raise RuntimeError(f"S3-compatible storage did not become ready: {last_error}")
 
     key = f"infra-check/{uuid.uuid4().hex}.txt"
     payload = b"Parsel Diagnostic Kits infrastructure round-trip check."
@@ -119,11 +119,12 @@ def check_minio() -> dict:
     try:
         uri = storage.upload_bytes(payload, key, content_type="text/plain")
         if not uri.startswith(f"s3://{bucket}/"):
-            raise RuntimeError(f"StorageService used a local fallback instead of MinIO: {uri}")
+            raise RuntimeError(f"StorageService used a local fallback instead of the configured S3-compatible storage: {uri}")
         if storage.download_bytes(key) != payload:
-            raise RuntimeError("MinIO object round-trip content mismatch")
+            raise RuntimeError("S3-compatible object round-trip content mismatch")
         return {
             "status": "healthy",
+            "provider": "PGSTY Silo (MinIO-compatible fork)",
             "bucket": bucket,
             "object_round_trip": True,
             "local_fallback_used": False,
@@ -148,7 +149,7 @@ def main() -> None:
         "redis_default": check_redis("default", settings.redis_url),
         "redis_celery_broker": check_redis("broker", settings.celery_broker_url),
         "redis_celery_result": check_redis("result", settings.celery_result_backend),
-        "minio": check_minio(),
+        "s3_compatible_storage": check_s3_storage(),
         "api": check_api(),
         "celery_worker": check_celery_worker(),
     }

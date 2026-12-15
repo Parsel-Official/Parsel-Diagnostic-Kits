@@ -16,7 +16,7 @@ Goal: develop a research-use-only (RUO) software platform for importing, quality
                     ┌─────────────┼─────────────┐
                     ▼             ▼             ▼
              ┌──────────┐  ┌──────────┐  ┌─────────────┐
-             │  Celery  │  │  MinIO   │  │  ML Model   │
+             │  Celery  │  │  Silo    │  │  ML Model   │
              │  Worker  │  │  (S3)    │  │  (sklearn)  │
              └──────────┘  └──────────┘  └─────────────┘
 ```
@@ -27,7 +27,7 @@ Goal: develop a research-use-only (RUO) software platform for importing, quality
 |--------|------|-----|
 | PostgreSQL | 5432 | Stores samples and diagnosis results |
 | Redis | 6379 | Celery queue |
-| MinIO | 9000/9001 | Stores raw curves |
+| Silo (S3-compatible) | 9000/9001 | Stores raw curves |
 | API | 8000 | Diagnosis REST API |
 
 ## Inputs
@@ -149,8 +149,8 @@ python scripts/generate_data.py --samples 800
 
 ## Docker Compose development stack
 
-The Compose stack starts PostgreSQL, Redis, MinIO, the API, and the Celery worker. A one-shot migration service applies Alembic migrations before the API and worker start. The API readiness endpoint is /api/v1/health/ready.
+The Compose stack starts PostgreSQL, Redis, PGSTY Silo (an S3-compatible MinIO fork), the API, and the Celery worker. A one-shot migration service applies Alembic migrations before the API and worker start. The API readiness endpoint is /api/v1/health/ready.
 
-For a fresh development checkout, copy .env.example to .env and review every development-only credential before starting the stack. If .env already exists, do not overwrite it blindly. Start with docker compose up --build. The dedicated GitHub Actions workflow also starts this stack and verifies database migrations, Redis round trips, MinIO object upload/download, API readiness, and Celery worker responsiveness.
+For a fresh development checkout, copy .env.example to .env and review every development-only credential before starting the stack. If .env already exists, do not overwrite it blindly. Start with docker compose up --build. The dedicated GitHub Actions workflow also starts this stack and verifies database migrations, Redis round trips, S3-compatible object upload/download, API readiness, and Celery worker responsiveness.
 
-This Compose configuration is for development and CI integration only. It is not a production deployment profile. Production requires unique secrets, pinned container image digests, TLS, backups, access policies, retention controls, and an environment-specific security review. The command docker compose down -v removes persistent development volumes and their contents.
+Silo is an independent MinIO fork, not the upstream MinIO project, and is licensed under AGPL-3.0; review licensing before redistribution or production use. This Compose configuration is for development and CI integration only. It is not a production deployment profile. Production requires unique secrets, pinned container image digests, TLS, backups, access policies, retention controls, and an environment-specific security review. The command docker compose down -v removes persistent development volumes and their contents.

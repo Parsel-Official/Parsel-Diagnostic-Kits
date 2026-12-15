@@ -24,7 +24,8 @@
 6. docs/validation/RELEVANT_LAB_VALIDATION_PROTOCOL_FA.md
 7. docs/evidence/trl5_software_relevant_environment_execution_2026-12-15_FA.md
 8. کد mapper و تست‌ها در commit مربوطه؛
-9. گزارش CI و manifest/hash مدل‌های مورد ارزیابی.
+9. گزارش CI و manifest/hash مدل‌های مورد ارزیابی؛
+10. docs/evidence/s3_storage_backend_migration_2026-12-15_FA.md (مجوز و backend ذخیره‌سازی).
 
 ## ۴. چک‌لیست بازبین
 

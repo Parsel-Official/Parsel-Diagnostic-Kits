@@ -5,7 +5,7 @@
 | فایل واقعی دستگاه هدف و سازگاری سیگنال | benchmark کامل ۴۰ چرخه‌ای QuantStudio 7 Pro؛ تطبیق FAM/ROX با Rn؛ mapper دارای گزینه صریح passive reference؛ یک fixture عمومی QS5 فقط ۴ چرخه دارد | **جزئی** — فایل کامل ۴۰ چرخه‌ای QuantStudio 5 هنوز دریافت نشده |
 | داده مستقل با مرجع تأییدشده | PCRedux با توافق سه ارزیاب انسانی بررسی شد، اما signal semantics آن نامشخص است؛ QS7Pro با vendor AmpStatus/Cq مقایسه شد، اما این مرجع مستقل ارتوگونال نیست | **جزئی** — روش مرجع مستقل در آزمایشگاه لازم است |
 | اجرای نمونه یکپارچه در آزمایشگاه مرتبط | پروتکل مطالعه، داده‌های مورد نیاز و معیارهای پیشنهادی آماده شد | **مسدود** — آزمایشگاه همکار و اجرای واقعی در دسترس نیست |
-| آزمون PostgreSQL، Redis و MinIO | Compose به‌روزرسانی شد؛ migration، health checks، Redis auth، MinIO و checker end-to-end اضافه شدند؛ workflow اختصاصی GitHub Actions ساخته شد | **در انتظار اجرای CI** — Docker Engine محلی در دسترس نیست؛ CI cloud باید تأیید شود |
+| آزمون PostgreSQL، Redis و Silo | Compose به‌روزرسانی شد؛ migration، health checks، Redis auth، Silo و checker end-to-end اضافه شدند؛ workflow اختصاصی GitHub Actions ساخته شد | **در انتظار اجرای CI** — Docker Engine محلی در دسترس نیست؛ CI cloud باید تأیید شود |
 | بازبینی مستقل | بسته بازبینی و چک‌لیست امضا آماده شد | **مسدود** — بازبین واجد صلاحیت هنوز تعیین/امضا نکرده است |
 
 ## تصمیم
