@@ -76,7 +76,8 @@ def create_app() -> FastAPI:
   app.include_router(batches.router, prefix=prefix, tags=["Batches"])
   app.include_router(import_qpcr.router, prefix=prefix, tags=["Import"])
   app.include_router(research_models.router, prefix=prefix, tags=["Research Models"])
-  app.include_router(diagnosis.router, prefix=prefix, tags=["Diagnosis"])
+  if settings.legacy_diagnostic_api_enabled:
+    app.include_router(diagnosis.router, prefix=prefix, tags=["Legacy Diagnosis - Development Only"])
   app.include_router(validation.router, prefix=prefix, tags=["Validation"])
   app.include_router(changes.router, prefix=prefix, tags=["Change Control"])
   app.include_router(lis.router, prefix=prefix, tags=["LIS"])
