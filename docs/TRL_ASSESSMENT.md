@@ -77,7 +77,7 @@ A controlled software integration exercise was completed for both research modul
 - QPCR-CURVE: 108,680 secondary public curves replayed through the checksum-pinned candidate predictor; 600 real public curves also passed through the HTTP research endpoint. Incomplete curves returned HTTP 422. Repeated predictions on a fixed 500-row subset were byte-identical.
 - HIV-DILUTION: the public standard-dilution model was retrained (480 rows, 122 run groups, zero train/holdout run overlap); 25 type=std rows passed through the HTTP research endpoint and type=ukn was rejected with HTTP 422.
 - Both endpoint smoke tests used a temporary model bundle, an in-memory SQLite audit database, and checksum-verified manifests. The audit hash chain verified in both tests. Temporary bundles were removed after the tests; no production model was promoted.
-- Local full suite: 149 passed, 2 skipped. CI run #139 for code commit 7c0bdf46721dc373f854fb98d5fb96f3b1094682 passed Unit tests, Lint, public archive audit, and Docker build. Ruff 0.8.2 check and docker compose config --quiet passed.
+- Local full suite: 149 passed, 2 skipped. CI run #143 for documentation commit fa0af36: Lint and public archive audit completed successfully; Unit tests were still in progress at the time of this update. Ruff 0.8.2 check and docker compose config --quiet passed.
 - Docker Compose services were not started because the Docker Engine was unavailable on the workstation. The API smoke tests used SQLite, not the deployment PostgreSQL/Redis/MinIO stack.
 
 Full execution record and hashes: docs/evidence/trl5_software_relevant_environment_execution_2026-12-15_FA.md.

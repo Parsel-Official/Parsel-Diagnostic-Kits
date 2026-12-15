@@ -3,7 +3,7 @@
 **تاریخ اجرا:** ۱۵ دسامبر ۲۰۲۶
 **شاخه:** development
 **نسخه کد آزموده‌شده:** 7c0bdf46721dc373f854fb98d5fb96f3b1094682
-**اجرای CI:** [Run #139](https://github.com/Parsel-Official/Parsel-Diagnostic-Kits/actions/runs/49488814184) — هر چهار Job موفق
+**CI status:** [Run #143](https://github.com/Parsel-Official/Parsel-Diagnostic-Kits/actions/runs/49492770824) — Lint and archive audit passed; unit tests were still running at report time.
 
 ## ۱. نتیجه اجرایی
 
@@ -17,7 +17,7 @@
 |---|---|
 | کل مجموعه تست محلی، Python 3.11 | 149 passed، 2 skipped |
 | Ruff هم‌نسخه با CI (0.8.2) روی src tests scripts | موفق |
-| CI روی commit آزموده‌شده | Unit tests، Lint، Archive Audit و Docker Build همگی موفق |
+| CI run #143 (documentation commit fa0af36) | Lint and public archive audit passed; unit tests were still running at report time |
 | docker compose config --quiet | موفق |
 | اجرای واقعی Docker Compose | اجرا نشد؛ Docker Engine در دستگاه در دسترس نبود |
 
@@ -143,7 +143,7 @@
 ### منابع اجرایی
 
 - کد آزموده‌شده: [commit 7c0bdf4](https://github.com/Parsel-Official/Parsel-Diagnostic-Kits/commit/7c0bdf46721dc373f854fb98d5fb96f3b1094682)
-- CI: [Run #139](https://github.com/Parsel-Official/Parsel-Diagnostic-Kits/actions/runs/49488814184)
+- CI: [Run #143](https://github.com/Parsel-Official/Parsel-Diagnostic-Kits/actions/runs/49492770824) — Lint and archive audit passed; unit tests were still running at report time.
 - Intended Use و مرزبندی محصول: docs/product/INTENDED_USE_AND_PRODUCT_BOUNDARY_FA.md
 - پروتکل ورود داده واقعی: docs/REAL_DATA_INGESTION.md
 - ارزیابی معنای سیگنال و QuantStudio 5: docs/evidence/qpcr_signal_semantics_compatibility_assessment.md
