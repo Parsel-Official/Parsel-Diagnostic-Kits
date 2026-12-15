@@ -119,3 +119,19 @@ instrument_vendor, instrument_model, software_name, software_version, run_id, pl
 تست‌های فعلی بر اساس fixtureهای synthetic ساخته‌شده از مشخصات منتشرشده هستند؛ این تست‌ها **اعتبارسنجی با فایل واقعی دستگاه نیستند**. Parser هنوز به مدل QPCR-CURVE متصل نشده است. نگاشت Filter Set به dye، انتخاب نوع سیگنال سازگار با داده آموزش، و بررسی تعداد/توالی چرخه‌ها باید جداگانه و با شواهد انجام شوند.
 
 منبع: Thermo Fisher Scientific, *QuantStudio Design and Analysis Software — Command-Line Application for QuantStudio 3 and 5*, MAN0010409, Chapter 3, pp. 26–33.
+
+
+## 10. وضعیت Model Mapper
+
+ماژول `parsel_diagnostics.importers.quantstudio_mapper` اضافه شده است. این لایه فقط زمانی می‌تواند جدول Raw data را به schema چهل‌چرخه‌ای QPCR-CURVE تبدیل کند که تمام شروط زیر صریحاً فراهم باشند:
+
+- هویت دستگاه در metadata برابر QuantStudio 5 باشد.
+- Filter Set مورد استفاده و برچسب dye به‌صورت صریح انتخاب شوند؛ نگاشت خودکار Filter Set به dye انجام نمی‌شود.
+- نگاشت شماره Well به موقعیت استاندارد مانند A1 توسط caller ارائه شود؛ شماره well بدون plate layout به موقعیت حدس زده نمی‌شود.
+- هر Well دقیقاً چرخه‌های 1 تا 40 را داشته باشد؛ هیچ padding، truncation یا resampling انجام نمی‌شود.
+- سیگنال انتخاب‌شده با نوع سیگنال مورد انتظار مدل یکسان باشد و این تطابق با تأیید مهندسی و reference قابل ردیابی ثبت شود.
+- SHA-256 فایل منبع و شناسه run ثبت شوند.
+
+خروجی علاوه بر ویژگی‌های `Cyc1..Cyc40`، provenance مربوط به مدل دستگاه، Filter Set، نوع سیگنال، مرجع بازبینی سازگاری و hash فایل را نگه می‌دارد.
+
+**محدودیت مهم:** تست‌های Mapper با داده synthetic هستند. وجود این کد و موفقیت تست‌ها، هم‌ارزی سیگنال QuantStudio با داده آموزشی TAC را ثابت نمی‌کند. تا زمانی که نوع سیگنال دقیق در داده آموزشی و خروجی واقعی دستگاه با سند و مقایسه مستقل تطبیق داده نشوند، اتصال Mapper به inference عملیاتی ممنوع باقی می‌ماند.
