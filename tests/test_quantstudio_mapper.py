@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from parsel_diagnostics.importers.quantstudio import parse_quantstudio_export
+from parsel_diagnostics.ml.qpcr_curve import QPCRCurvePredictor
 from parsel_diagnostics.importers.quantstudio_mapper import (
     QuantStudioMappingError,
     map_quantstudio_raw_to_qpcr_model,
