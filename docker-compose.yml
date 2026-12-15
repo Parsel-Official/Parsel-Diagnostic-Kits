@@ -19,7 +19,7 @@ services:
     command:
       - python
       - -c
-      - "import time, urllib.request; url='http://minio:9000/minio/health/live'; deadline=time.monotonic()+180; last=None\nwhile time.monotonic()<deadline:\n try:\n  r=urllib.request.urlopen(url, timeout=3); r.close(); print('MinIO readiness probe passed'); break\n except Exception as e:\n  last=e; time.sleep(2)\nelse:\n raise SystemExit('MinIO did not become ready: '+str(last))"
+      - "import time, urllib.request; url='http://minio:9000/minio/health/ready'; deadline=time.monotonic()+180; last=None\nwhile time.monotonic()<deadline:\n try:\n  r=urllib.request.urlopen(url, timeout=3); r.close(); print('MinIO readiness probe passed'); break\n except Exception as e:\n  last=e; time.sleep(2)\nelse:\n raise SystemExit('MinIO did not become ready: '+str(last))"
     restart: "no"
   api:
     image: parsel-diagnostics:dev
