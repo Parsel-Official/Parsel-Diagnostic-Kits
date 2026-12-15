@@ -57,7 +57,7 @@ class StorageService:
       # A production import may contain sensitive laboratory data. Never silently
       # downgrade its retention destination to an application-local filesystem.
       if get_settings().app_env != "development":
-        raise RuntimeError("Object storage upload failed; local fallback is disabled outside development") from exc
+        raise RuntimeError("Object storage upload failed; local fallback is disabled in production and staging") from exc
       local_path = self._local_fallback_path(object_key)
       local_path.parent.mkdir(parents=True, exist_ok=True)
       local_path.write_bytes(data)
