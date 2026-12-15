@@ -36,3 +36,22 @@ def test_production_settings_accept_explicit_hardened_values():
     assert settings.app_env == "production"
     assert settings.auth_enabled is True
     assert settings.pipeline_mode == "production"
+
+
+def test_production_settings_reject_bundled_redis_password():
+    with pytest.raises(ValidationError, match="Redis URLs must not use bundled development credentials"):
+        Settings(
+            _env_file=None,
+            app_env="production",
+            auth_enabled=True,
+            debug=False,
+            pipeline_mode="production",
+            secret_key="production-jwt-secret-value-at-least-32-chars",
+            edge_bundle_secret="production-edge-secret-value-at-least-32-chars",
+            database_url="postgresql://parsel:strong-password@db.internal:5432/parsel",
+            s3_access_key="parsel-production",
+            s3_secret_key="another-production-secret",
+            redis_url="redis://:barekatredis@redis.internal:6379/0",
+            celery_broker_url="redis://:barekatredis@redis.internal:6379/1",
+            celery_result_backend="redis://:barekatredis@redis.internal:6379/2",
+        )

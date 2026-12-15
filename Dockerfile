@@ -6,10 +6,12 @@ COPY README.md pyproject.toml ./
 COPY src/ src/
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    gcc libpq-dev \
+    gcc libpq-dev libgomp1 \
     && rm -rf /var/lib/apt/lists/*
 
-RUN pip install --no-cache-dir -e ".[dev]"
+# Runtime includes model-inference dependencies, not dev/test tools.
+RUN pip install --no-cache-dir -e ".[training]"
+
 COPY alembic/ alembic/
 COPY alembic.ini .
 

@@ -145,3 +145,12 @@ Data generation for diagnostic kits includes simulation of raw signals and final
 ```bash
 python scripts/generate_data.py --samples 800
 ```
+
+
+## Docker Compose development stack
+
+The Compose stack starts PostgreSQL, Redis, MinIO, the API, and the Celery worker. A one-shot migration service applies Alembic migrations before the API and worker start. The API readiness endpoint is /api/v1/health/ready.
+
+For a fresh development checkout, copy .env.example to .env and review every development-only credential before starting the stack. If .env already exists, do not overwrite it blindly. Start with docker compose up --build. The dedicated GitHub Actions workflow also starts this stack and verifies database migrations, Redis round trips, MinIO object upload/download, API readiness, and Celery worker responsiveness.
+
+This Compose configuration is for development and CI integration only. It is not a production deployment profile. Production requires unique secrets, pinned container image digests, TLS, backups, access policies, retention controls, and an environment-specific security review. The command docker compose down -v removes persistent development volumes and their contents.

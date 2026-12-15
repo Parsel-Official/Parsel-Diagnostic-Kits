@@ -140,3 +140,58 @@ def test_mapper_does_not_reorder_metadata_when_raw_cycles_are_unsorted():
     assert mapped.loc[0, "Cyc1"] == 10.0
     assert mapped.loc[0, "Cyc7"] == 70.0
     assert mapped.loc[0, "Cyc40"] == 400.0
+
+
+def _synthetic_export_with_rox():
+    rows = "".join(
+        f"1\t{cycle}\t{100 + 4 * cycle}\t{50 + cycle}\n"
+        for cycle in range(1, 41)
+    )
+    content = (
+        "* Instrument Type = QuantStudio 5\n"
+        "Raw data\n"
+        "Well\tCycle\tFAM\tROX\n"
+        f"{rows}"
+    )
+    return parse_quantstudio_export(content)
+
+
+def test_mapper_divides_reporter_by_explicit_passive_reference():
+    mapped = _map(
+        _synthetic_export_with_rox(),
+        passive_reference_filter_set="ROX",
+        source_signal_type="raw_fluorescence",
+        instrument_signal_type="passive_reference_normalized_fluorescence",
+        training_signal_type="passive_reference_normalized_fluorescence",
+    )
+
+    assert mapped.loc[0, "signal_preprocessing"] == "reporter_divided_by_passive_reference"
+    assert mapped.loc[0, "source_signal_type"] == "raw_fluorescence"
+    assert mapped.loc[0, "passive_reference_filter_set"] == "ROX"
+    assert mapped.loc[0, "Cyc1"] == pytest.approx(104 / 51)
+    assert mapped.loc[0, "Cyc40"] == pytest.approx(260 / 90)
+
+
+def test_mapper_rejects_non_positive_passive_reference_values():
+    export = _synthetic_export_with_rox()
+    export.raw_data.loc[0, "ROX"] = 0
+
+    with pytest.raises(QuantStudioMappingError, match="non-positive passive-reference"):
+        _map(
+            export,
+            passive_reference_filter_set="ROX",
+            source_signal_type="raw_fluorescence",
+            instrument_signal_type="passive_reference_normalized_fluorescence",
+            training_signal_type="passive_reference_normalized_fluorescence",
+        )
+
+
+def test_mapper_rejects_missing_explicit_passive_reference_filter_set():
+    with pytest.raises(QuantStudioMappingError, match="required columns are missing"):
+        _map(
+            _synthetic_export(),
+            passive_reference_filter_set="ROX",
+            source_signal_type="raw_fluorescence",
+            instrument_signal_type="passive_reference_normalized_fluorescence",
+            training_signal_type="passive_reference_normalized_fluorescence",
+        )

@@ -76,3 +76,11 @@ The CSV importer accepts Ct-only rows, curve-vector rows, and numbered cycle-col
 ### Signal semantics and QuantStudio 5 compatibility assessment (2026-12-15)
 
 The published qPCR-amp-call method describes FAM/VIC standardization against ROX before per-curve minimum normalization. The upstream training script applies the minimum shift to `raw_training.csv` without an explicit ROX division, and that file has no separate ROX column. The same upstream script explicitly divides EQA FAM/VIC values by ROX. Whether the released training file was pre-standardized is therefore not proven by the available source artifacts. QuantStudio 5 Raw Data is documented as pre-passive-reference-normalization, while Amplification Data contains processed Rn/Delta Rn values. Neither field is yet proven equivalent to the model's training representation. Keep the QuantStudio mapper gated; do not attest compatibility or activate inference until source preprocessing and a genuine instrument export are independently reconciled. Full assessment: [signal-semantics compatibility report](evidence/qpcr_signal_semantics_compatibility_assessment.md).
+
+
+## Additional public external datasets screened — 2026-12-15
+
+| Dataset | Use | Reference | Compatibility / decision |
+|---|---|---|---|
+| Figshare 10.6084/m9.figshare.30833918.v1, QuantStudio 7 Pro EDS | 40-cycle FAM/ROX cross-platform signal benchmark; source file SHA-256 e4e2081534994f39ae3342b4918472829660233bdfeb22e36326e6dd34ba177f | Vendor AmpStatus/Cq from same run | FAM/ROX numerically matches vendor Rn; not QS5 and not an orthogonal reference method. Source CC-BY-4.0; source file not copied into this repository. |
+| PCRedux RAS002/RAS003 | 384 40-cycle curves; unanimous three-rater labels | Three human raters | No instrument, reporter dye, passive reference, or Ct metadata; not suitable for formal model performance claims. Files not copied into repository. |

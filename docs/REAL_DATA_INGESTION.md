@@ -57,3 +57,10 @@ The device ID is also copied to each imported sample record when supplied. The r
 ## Release gate
 
 Do not mark a dataset as real-world validation evidence until provenance and reference labels have been reviewed. Do not promote a model or claim whole-product TRL 5 from parser tests, public research archives, simulated data, or model metrics alone. The relevant-environment evidence must come from the intended laboratory workflow with independently reference-confirmed results and reviewed acceptance criteria.
+
+
+## Passive-reference normalization update — 2026-12-15
+
+The QuantStudio raw-data mapper now supports an explicitly selected passive-reference filter set. When supplied, it computes reporter/passive-reference values per Well/Cycle (for example, FAM/ROX) and records the source channel, passive-reference channel, and preprocessing method in provenance. It rejects missing/non-finite channels and non-positive passive-reference values.
+
+This is an opt-in transformation, not an automatic assumption. The caller must explicitly map filter sets and provide an independent signal-compatibility review reference. The public QS7 Pro benchmark supports FAM/ROX to Rn for that file only; it does not yet prove compatibility for the provisional QuantStudio 5 target or resolve the original qPCR-amp-call training archive preprocessing discrepancy. Do not activate inference until the exact QS5 export has been reviewed.

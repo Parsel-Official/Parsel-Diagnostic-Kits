@@ -83,3 +83,17 @@ A controlled software integration exercise was completed for both research modul
 Full execution record and hashes: docs/evidence/trl5_software_relevant_environment_execution_2026-12-15_FA.md.
 
 **TRL decision remains 4.** This work closes software-side replay, endpoint, artifact-checksum, invalid-input, and audit-chain evidence gaps. It does not close the real target-instrument signal compatibility, independent reference-method, relevant-laboratory execution, production-stack, or independent-review gates. Public-data replay is not represented as independent laboratory validation.
+
+
+## Dated update — 2026-12-15 additional cross-platform and gap-closure evidence
+
+- A public QuantStudio 7 Pro EDS file (40 cycles, FAM reporter, ROX passive reference) was evaluated. FAM/ROX reproduced vendor Rn with median Pearson r 0.9999999999878 and maximum absolute difference 2.385e-7.
+- The locked classifier matched vendor AmpStatus on 293 unambiguous wells (90 AMP, 203 NO_AMP), but vendor status is not an orthogonal reference method and the instrument is QS7 Pro, not the provisional QS5 target.
+- The Ct regressor showed MAE 2.2459 cycles and only 5.56% within ±2 cycles; it is not accepted for operational Ct reporting.
+- A separate PCRedux set of 384 40-cycle curves with unanimous three-rater labels was screened. Instrument/dye/passive-reference semantics were absent; unadjusted inference returned all-positive predictions. This is a signal-domain stress test, not a formal performance estimate.
+- QuantStudio mapper now supports an explicitly supplied passive-reference filter set and reporter/reference division. It does not infer dye/filter mappings and still requires a compatibility review reference.
+- Docker Compose now includes a one-shot Alembic migration service, service health checks, Redis authentication, and a MinIO object-storage path. A dedicated GitHub Actions workflow runs PostgreSQL/Redis/MinIO/API/Celery round-trip checks. This is an integration environment, not production deployment.
+- Drafts prepared: docs/validation/RELEVANT_LAB_VALIDATION_PROTOCOL_FA.md and docs/validation/INDEPENDENT_REVIEW_PACKET_FA.md.
+- Exact QS5 full-run export, relevant-laboratory execution, orthogonal reference method, independent reviewer sign-off, and production deployment review remain open.
+
+**TRL decision remains 4.** See docs/evidence/trl5_gap_closure_status_2026-12-15_FA.md.

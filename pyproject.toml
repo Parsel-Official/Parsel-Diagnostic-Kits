@@ -45,7 +45,7 @@ edge = [
 ]
 
 training = [
-    "xgboost>=2.1.0",
+    "xgboost==3.4.1",
 ]
 
 [build-system]

@@ -137,6 +137,8 @@ class Settings(BaseSettings):
         ]
         if any(password is None for password in redis_passwords):
             problems.append("Redis URLs must include authentication credentials in production")
+        if any(password == "barekatredis" for password in redis_passwords):
+            problems.append("Redis URLs must not use bundled development credentials in production")
 
         if problems:
             raise ValueError("Unsafe production configuration: " + "; ".join(problems))

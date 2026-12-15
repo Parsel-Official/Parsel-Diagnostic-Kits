@@ -30,25 +30,38 @@ def map_quantstudio_raw_to_qpcr_model(
     training_signal_type: str,
     signal_compatibility_confirmed: bool = False,
     signal_compatibility_reference: str = "",
+    passive_reference_filter_set: str | None = None,
+    source_signal_type: str = "",
 ) -> pd.DataFrame:
-    """Map one explicitly selected raw filter set to the model's 40-cycle schema.
+    """Map one explicitly selected reporter channel to the model's 40-cycle schema.
 
-    Callers must supply an explicit well-number-to-position mapping, a
-    traceable signal-compatibility review reference, and the source-file hash.
-    No automatic filter-set/dye inference or cycle padding/truncation occurs.
+    If passive_reference_filter_set is supplied, reporter fluorescence is
+    divided cycle-by-cycle by that explicitly selected passive-reference
+    channel (for example, FAM/ROX). No dye or filter-set inference, cycle
+    padding, truncation, or resampling is performed.
+
+    Callers must provide an independent compatibility review reference.
+    This mapper does not itself establish that the resulting signal matches
+    the model's training signal semantics.
     """
     if not signal_compatibility_confirmed:
         raise QuantStudioMappingError(
             "Signal compatibility must be independently confirmed before model mapping"
         )
     if not instrument_signal_type.strip() or not training_signal_type.strip():
-        raise QuantStudioMappingError("Both instrument and training signal types are required")
+        raise QuantStudioMappingError("Both mapped instrument and training signal types are required")
     if instrument_signal_type.strip().casefold() != training_signal_type.strip().casefold():
         raise QuantStudioMappingError(
             "QuantStudio signal type does not match the model training signal type"
         )
     if not run_id.strip() or not filter_set.strip() or not dye.strip():
-        raise QuantStudioMappingError("Run ID, filter set, and dye must be explicitly provided")
+        raise QuantStudioMappingError("Run ID, reporter filter set, and dye must be explicitly provided")
+    if passive_reference_filter_set is not None:
+        passive_reference_filter_set = passive_reference_filter_set.strip()
+        if not passive_reference_filter_set:
+            raise QuantStudioMappingError("Passive-reference filter set cannot be empty")
+        if passive_reference_filter_set == filter_set:
+            raise QuantStudioMappingError("Reporter and passive-reference filter sets must be different")
     if not signal_compatibility_reference.strip():
         raise QuantStudioMappingError("A review reference for signal compatibility is required")
     if len(export.source_sha256) != 64:
@@ -66,6 +79,8 @@ def map_quantstudio_raw_to_qpcr_model(
 
     raw = export.raw_data.copy()
     required = {"Well", "Cycle", filter_set}
+    if passive_reference_filter_set is not None:
+        required.add(passive_reference_filter_set)
     missing = required.difference(raw.columns)
     if missing:
         raise QuantStudioMappingError(
@@ -94,6 +109,13 @@ def map_quantstudio_raw_to_qpcr_model(
 
     expected_cycles = set(range(1, len(QPCR_CYCLE_FEATURES) + 1))
     output: list[dict[str, object]] = []
+    source_type = source_signal_type.strip() or instrument_signal_type.strip()
+    preprocessing = (
+        "reporter_divided_by_passive_reference"
+        if passive_reference_filter_set is not None
+        else "selected_filter_set_unmodified"
+    )
+
     for well, group in raw.groupby("Well", sort=True):
         cycles = set(group["Cycle"].tolist())
         if cycles != expected_cycles:
@@ -104,12 +126,30 @@ def map_quantstudio_raw_to_qpcr_model(
                 f"missing={missing_cycles}, extra={extra_cycles}"
             )
 
-        values = pd.to_numeric(group[filter_set], errors="coerce")
-        array = values.to_numpy(dtype=float)
-        if not np.isfinite(array).all():
+        reporter = pd.to_numeric(group[filter_set], errors="coerce").to_numpy(dtype=float)
+        if not np.isfinite(reporter).all():
             raise QuantStudioMappingError(
                 f"Well {well} contains missing or non-finite {filter_set} measurements"
             )
+        if passive_reference_filter_set is not None:
+            passive = pd.to_numeric(
+                group[passive_reference_filter_set], errors="coerce"
+            ).to_numpy(dtype=float)
+            if not np.isfinite(passive).all():
+                raise QuantStudioMappingError(
+                    f"Well {well} contains missing or non-finite "
+                    f"{passive_reference_filter_set} measurements"
+                )
+            if (passive <= 0).any():
+                raise QuantStudioMappingError(
+                    f"Well {well} contains non-positive passive-reference measurements"
+                )
+            array = reporter / passive
+        else:
+            array = reporter
+
+        if not np.isfinite(array).all():
+            raise QuantStudioMappingError(f"Well {well} produced non-finite mapped signal values")
         ordered = group.assign(_signal=array).sort_values("Cycle")
         record: dict[str, object] = {
             "card": run_id,
@@ -117,7 +157,10 @@ def map_quantstudio_raw_to_qpcr_model(
             "position": str(well_position_map[well]).strip(),
             "instrument_model": instrument_model,
             "filter_set": filter_set,
+            "passive_reference_filter_set": passive_reference_filter_set or "",
+            "source_signal_type": source_type,
             "instrument_signal_type": instrument_signal_type.strip(),
+            "signal_preprocessing": preprocessing,
             "signal_compatibility_reference": signal_compatibility_reference.strip(),
             "source_sha256": export.source_sha256.casefold(),
         }
@@ -132,7 +175,10 @@ def map_quantstudio_raw_to_qpcr_model(
     provenance_columns = [
         "instrument_model",
         "filter_set",
+        "passive_reference_filter_set",
+        "source_signal_type",
         "instrument_signal_type",
+        "signal_preprocessing",
         "signal_compatibility_reference",
         "source_sha256",
     ]

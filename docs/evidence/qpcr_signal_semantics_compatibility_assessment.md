@@ -71,3 +71,14 @@ The mapper's explicit compatibility flag and reference string are caller attesta
 ## TRL impact
 
 This assessment closes a documentary investigation task, not the instrument-compatibility gate. It does not demonstrate an integrated prototype in a relevant laboratory environment. **Formal product TRL remains 4.** The current evidence does not justify a TRL 5 claim, QuantStudio 5 compatibility claim, or clinical/diagnostic claim.
+
+
+## Additional cross-platform evidence — 2026-12-15
+
+A public QuantStudio 7 Pro EDS file with 40 cycles, FAM reporter, and ROX passive reference was examined. The cycle-wise FAM/ROX ratio reproduced the vendor Rn values with median Pearson correlation 0.9999999999878 and maximum absolute difference 2.385e-7. The locked QPCR classifier matched the same-run vendor AmpStatus on 293 unambiguous wells when given FAM/ROX or vendor Rn; raw FAM without ROX performed poorly. The Ct regressor did not pass: MAE 2.2459 cycles, with only 5.56% within ±2 cycles.
+
+This is cross-platform evidence for the reporter/passive-reference transform on QuantStudio 7 Pro, not a QS5 compatibility proof or an independent laboratory reference. The paper's qPCR-amp-call method also describes FAM/VIC-to-ROX normalization, while the published training script does not expose that step in the raw_training.csv path. The original training archive's exact signal provenance therefore remains unresolved.
+
+A separate PCRedux set contained 384 40-cycle curves with unanimous labels from three human raters, but its RDML files did not identify instrument, reporter dye, passive reference, or signal processing. The model's unadjusted input was approximately 232 times the training median curve maximum and produced all-positive calls. This was recorded as a signal-domain stress test and not counted as formal validation.
+
+The QuantStudio mapper now supports an explicitly supplied passive-reference filter set. It divides reporter by passive reference only when the caller selects that channel, records the transformation in provenance, and rejects non-positive or missing passive-reference values. It does not infer filter-set mappings or activate inference automatically. Exact QS5 raw export validation remains open.

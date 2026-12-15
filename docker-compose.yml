@@ -1,12 +1,34 @@
 services:
+  migrate:
+    image: parsel-diagnostics:dev
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-barekat}:${POSTGRES_PASSWORD:-barekat}@postgres:5432/${POSTGRES_DB:-barekat_diagnostics}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: alembic upgrade head
+    restart: "no"
+
   api:
+    image: parsel-diagnostics:dev
     build: .
     ports:
       - "8000:8000"
     env_file: .env
     environment:
       LOG_JSON: "true"
+      DATABASE_URL: postgresql://${POSTGRES_USER:-barekat}:${POSTGRES_PASSWORD:-barekat}@postgres:5432/${POSTGRES_DB:-barekat_diagnostics}
+      REDIS_URL: redis://:${REDIS_PASSWORD:-barekatredis}@redis:6379/0
+      CELERY_BROKER_URL: redis://:${REDIS_PASSWORD:-barekatredis}@redis:6379/1
+      CELERY_RESULT_BACKEND: redis://:${REDIS_PASSWORD:-barekatredis}@redis:6379/2
+      S3_ENDPOINT: http://minio:9000
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-barekat}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-barekatsecret}
     depends_on:
+      migrate:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       redis:
@@ -16,19 +38,37 @@ services:
     volumes:
       - ./data:/data
     command: uvicorn parsel_diagnostics.api.main:app --host 0.0.0.0 --port 8000 --reload
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
 
   worker:
+    image: parsel-diagnostics:dev
     build: .
     env_file: .env
     environment:
       PIPELINE_MODE: simulated
       PIPELINE_WORK_DIR: /data/processed
       LOG_JSON: "true"
+      DATABASE_URL: postgresql://${POSTGRES_USER:-barekat}:${POSTGRES_PASSWORD:-barekat}@postgres:5432/${POSTGRES_DB:-barekat_diagnostics}
+      REDIS_URL: redis://:${REDIS_PASSWORD:-barekatredis}@redis:6379/0
+      CELERY_BROKER_URL: redis://:${REDIS_PASSWORD:-barekatredis}@redis:6379/1
+      CELERY_RESULT_BACKEND: redis://:${REDIS_PASSWORD:-barekatredis}@redis:6379/2
+      S3_ENDPOINT: http://minio:9000
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-barekat}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-barekatsecret}
     depends_on:
+      migrate:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
+      minio:
+        condition: service_started
     volumes:
       - ./data:/data
     command: celery -A parsel_diagnostics.tasks.celery_app worker --loglevel=info --concurrency=2
@@ -36,30 +76,33 @@ services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: barekat
-      POSTGRES_PASSWORD: barekat
-      POSTGRES_DB: barekat_diagnostics
+      POSTGRES_USER: ${POSTGRES_USER:-barekat}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-barekat}
+      POSTGRES_DB: ${POSTGRES_DB:-barekat_diagnostics}
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U barekat -d barekat_diagnostics"]
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
 
   redis:
     image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:-barekatredis}"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-barekatredis}
     ports:
       - "6379:6379"
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "redis-cli -a \"$${REDIS_PASSWORD}\" ping | grep -q PONG"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
 
   minio:
     image: minio/minio:latest
@@ -67,8 +110,8 @@ services:
       - "9000:9000"
       - "9001:9001"
     environment:
-      MINIO_ROOT_USER: barekat
-      MINIO_ROOT_PASSWORD: barekatsecret
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-barekat}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-barekatsecret}
     volumes:
       - minio_data:/data
     command: server /data --console-address ":9001"
