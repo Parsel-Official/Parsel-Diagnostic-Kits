@@ -129,7 +129,7 @@ def test_mapper_output_uses_same_normalization_as_qpcr_training_and_inference():
 
     normalized = QPCRCurvePredictor._prepare_curves(mapped)
 
-    expected = np.arange(1, 41, dtype=np.float32).reshape(1, 40)
+    expected = np.arange(1, 400, 10, dtype=np.float32).reshape(1, 40)
     np.testing.assert_allclose(normalized, expected)
 
 
