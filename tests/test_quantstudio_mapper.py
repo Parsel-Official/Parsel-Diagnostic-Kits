@@ -110,7 +110,7 @@ def test_mapper_requires_a_signal_compatibility_review_reference():
         _map(_synthetic_export(), signal_compatibility_reference="")
 
 
- def test_mapper_rejects_export_without_quantstudio_5_instrument_identity():
+def test_mapper_rejects_export_without_quantstudio_5_instrument_identity():
     export = parse_quantstudio_export(
         "* Instrument Type = QuantStudio 3\n"
         "Raw data\n"
