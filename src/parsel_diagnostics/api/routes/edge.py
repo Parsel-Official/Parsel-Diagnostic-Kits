@@ -23,6 +23,15 @@ from parsel_diagnostics.schemas import (
 router = APIRouter(prefix="/edge")
 
 
+def _resolve_configured_classifier_path(model_root: str, classifier_name: str) -> Path:
+  """Resolve the configured model artifact without accepting request-controlled paths."""
+  root = Path(model_root).resolve()
+  source = (root / classifier_name).resolve()
+  if not source.is_relative_to(root) or not source.is_file():
+    raise HTTPException(status_code=404, detail="Configured model not found")
+  return source
+
+
 class OfflineAnalyzeRequest(BaseModel):
   sample: SampleInput
 
@@ -85,15 +94,12 @@ def build_kiosk_bundle(
 
 @router.post("/onnx/export", response_model=OnnxExportResponse)
 def export_onnx(
-  model_path: str | None = None,
   benchmark: bool = True,
   user: CurrentUser = Depends(require_permission(Permission.ML_MANAGE)),
 ) -> OnnxExportResponse:
   _ = user
   settings = get_settings()
-  src = Path(model_path or settings.model_path) / settings.classifier_model
-  if not src.exists():
-    raise HTTPException(status_code=404, detail=f"Model not found: {src}")
+  src = _resolve_configured_classifier_path(settings.model_path, settings.classifier_model)
 
   try:
     out = export_sklearn_to_onnx(src, settings.onnx_model_path, settings=settings)
