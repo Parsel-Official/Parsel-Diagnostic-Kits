@@ -86,12 +86,13 @@ def create_app() -> FastAPI:
   app.include_router(fleet.router, prefix=prefix, tags=["Fleet"])
   app.include_router(audit.router, prefix=prefix, tags=["Audit"])
   app.include_router(dashboard.router, prefix=prefix, tags=["Dashboard"])
+  if settings.legacy_dss_api_enabled:
+    app.include_router(panels.router, prefix=prefix, tags=["Legacy DSS - Development Only"])
+    app.include_router(cases.router, prefix=prefix, tags=["Legacy DSS - Development Only"])
+    app.include_router(reassessments.router, prefix=prefix, tags=["Legacy DSS - Development Only"])
+    app.include_router(hitl.router, prefix=prefix, tags=["Legacy DSS - Development Only"])
   app.include_router(ml.router, prefix=prefix, tags=["ML"])
   app.include_router(edge.router, prefix=prefix, tags=["Edge"])
-  app.include_router(panels.router, prefix=prefix, tags=["Panels"])
-  app.include_router(cases.router, prefix=prefix, tags=["Cases"])
-  app.include_router(reassessments.router, prefix=prefix, tags=["Reassessment"])
-  app.include_router(hitl.router, prefix=prefix, tags=["HITL"])
 
   if STATIC_DIR.exists():
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
