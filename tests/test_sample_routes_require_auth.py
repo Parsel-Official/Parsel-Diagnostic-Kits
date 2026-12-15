@@ -23,6 +23,13 @@ def test_all_sample_management_routes_require_authentication():
             client.post("/api/v1/samples/upload", data={"sample_id": "SAMPLE-1"}),
             client.get("/api/v1/samples/"),
             client.get("/api/v1/samples/SAMPLE-1"),
+            client.post("/api/v1/calibration/", json={}),
+            client.post(
+                "/api/v1/calibration/upload",
+                data={"lot_number": "LOT-1"},
+                files={"curve_file": ("curve.json", b"[]", "application/json")},
+            ),
+            client.get("/api/v1/calibration/LOT-1"),
         ]
 
-    assert [response.status_code for response in responses] == [401, 401, 401, 401]
+    assert [response.status_code for response in responses] == [401] * 7
