@@ -124,7 +124,7 @@ def check_s3_storage() -> dict:
             raise RuntimeError("S3-compatible object round-trip content mismatch")
         return {
             "status": "healthy",
-            "provider": "PGSTY Silo (MinIO-compatible fork)",
+            "provider": "MinIO Server (Chainguard container distribution)",
             "bucket": bucket,
             "object_round_trip": True,
             "local_fallback_used": False,
