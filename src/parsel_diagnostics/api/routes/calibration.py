@@ -5,7 +5,10 @@ import json
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from sqlalchemy.orm import Session
 
+from parsel_diagnostics.api.deps import require_permission
+from parsel_diagnostics.core.config import get_settings
 from parsel_diagnostics.core.database import get_db
+from parsel_diagnostics.core.rbac import Permission
 from parsel_diagnostics.core.storage import get_storage
 from parsel_diagnostics.models.sample import KitCalibration
 from parsel_diagnostics.schemas import CalibrationCreate, CalibrationResponse
@@ -13,7 +16,7 @@ from parsel_diagnostics.schemas import CalibrationCreate, CalibrationResponse
 router = APIRouter(prefix="/calibration")
 
 
-@router.post("/", response_model=CalibrationResponse, status_code=201)
+@router.post("/", response_model=CalibrationResponse, status_code=201, dependencies=[Depends(require_permission(Permission.CALIBRATION_MANAGE))])
 def register_calibration(
   body: CalibrationCreate,
   db: Session = Depends(get_db),
@@ -52,7 +55,7 @@ def register_calibration(
   )
 
 
-@router.post("/upload", response_model=CalibrationResponse, status_code=201)
+@router.post("/upload", response_model=CalibrationResponse, status_code=201, dependencies=[Depends(require_permission(Permission.CALIBRATION_MANAGE))])
 async def upload_calibration(
   lot_number: str = Form(...),
   kit_type: str = Form("qpcr"),
@@ -61,8 +64,16 @@ async def upload_calibration(
   db: Session = Depends(get_db),
 ) -> CalibrationResponse:
   """Upload the standard curve file to MinIO."""
-  content = await curve_file.read()
-  standard_curve = json.loads(content)
+  limit = get_settings().qpcr_max_upload_bytes
+  if limit < 1:
+    raise HTTPException(status_code=503, detail="Calibration upload limit is not configured safely")
+  content = await curve_file.read(limit + 1)
+  if len(content) > limit:
+    raise HTTPException(status_code=413, detail="Calibration file exceeds the configured upload limit")
+  try:
+    standard_curve = json.loads(content)
+  except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+    raise HTTPException(status_code=400, detail="Calibration file must contain valid UTF-8 JSON") from exc
   if not isinstance(standard_curve, list):
     raise HTTPException(status_code=400, detail="Invalid standard curve format")
 
@@ -75,7 +86,7 @@ async def upload_calibration(
   return register_calibration(body, db)
 
 
-@router.get("/{lot_number}", response_model=CalibrationResponse)
+@router.get("/{lot_number}", response_model=CalibrationResponse, dependencies=[Depends(require_permission(Permission.SAMPLES_READ))])
 def get_calibration(lot_number: str, db: Session = Depends(get_db)) -> CalibrationResponse:
   """Get calibration information."""
   record = db.query(KitCalibration).filter(KitCalibration.lot_number == lot_number).first()
