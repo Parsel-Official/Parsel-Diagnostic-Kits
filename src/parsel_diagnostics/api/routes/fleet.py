@@ -6,8 +6,10 @@ from pathlib import Path
 from sqlalchemy.orm import Session
 
 from parsel_diagnostics.api.deps import CurrentUser, require_permission
+from parsel_diagnostics.core.config import get_settings
 from parsel_diagnostics.core.database import get_db
 from parsel_diagnostics.core.rbac import Permission
+from parsel_diagnostics.models.fleet import FleetModelRelease
 from parsel_diagnostics.schemas import (
   DeviceModelAck,
   EdgeDeviceCreate,
@@ -102,12 +104,26 @@ def get_manifest(
 @router.get("/download")
 def download_model(
   path: str = Query(..., description="ONNX file path from the manifest"),
+  db: Session = Depends(get_db),
   user: CurrentUser = Depends(require_permission(Permission.EDGE_OPERATE)),
 ):
   _ = user
-  file_path = Path(path)
-  if not file_path.exists():
+  root = Path(get_settings().edge_bundle_dir).resolve()
+  file_path = Path(path).resolve()
+  if not file_path.is_relative_to(root) or file_path.suffix.lower() != ".onnx":
     raise HTTPException(status_code=404, detail="Model file not found")
+
+  published_releases = (
+    db.query(FleetModelRelease)
+    .filter(FleetModelRelease.status == "published")
+    .all()
+  )
+  is_published_release = any(
+    Path(release.onnx_path).resolve() == file_path for release in published_releases
+  )
+  if not is_published_release or not file_path.is_file():
+    raise HTTPException(status_code=404, detail="Model file not found")
+
   return FileResponse(file_path, filename=file_path.name, media_type="application/octet-stream")
 
 
