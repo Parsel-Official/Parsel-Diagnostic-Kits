@@ -13,7 +13,7 @@ def test_development_settings_keep_local_defaults():
 
 
 def test_production_settings_reject_insecure_defaults():
-    with pytest.raises(ValidationError, match="Unsafe production configuration"):
+    with pytest.raises(ValidationError, match="Unsafe non-development configuration"):
         Settings(_env_file=None, app_env="production")
 
 
