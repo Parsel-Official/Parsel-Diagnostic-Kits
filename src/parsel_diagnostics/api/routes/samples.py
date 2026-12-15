@@ -5,14 +5,17 @@ import json
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from sqlalchemy.orm import Session
 
+from parsel_diagnostics.api.deps import require_permission
+from parsel_diagnostics.core.config import get_settings
 from parsel_diagnostics.core.database import get_db
+from parsel_diagnostics.core.rbac import Permission
 from parsel_diagnostics.schemas import SampleCreateRequest, SampleInput, SampleResponse
 from parsel_diagnostics.services.sample_service import SampleService
 
 router = APIRouter(prefix="/samples")
 
 
-@router.post("/", response_model=SampleResponse, status_code=201)
+@router.post("/", response_model=SampleResponse, status_code=201, dependencies=[Depends(require_permission(Permission.SAMPLES_WRITE))])
 def create_sample(
   request: SampleCreateRequest,
   db: Session = Depends(get_db),
@@ -23,7 +26,7 @@ def create_sample(
   return service.to_response(record)
 
 
-@router.post("/upload", response_model=SampleResponse, status_code=201)
+@router.post("/upload", response_model=SampleResponse, status_code=201, dependencies=[Depends(require_permission(Permission.SAMPLES_WRITE))])
 async def upload_sample(
   sample_id: str = Form(...),
   kit_type: str = Form("qpcr"),
@@ -37,13 +40,26 @@ async def upload_sample(
   """Upload a sample with a raw curve (40 qPCR cycles)."""
   curve_data = None
   if curve_file:
-    content = await curve_file.read()
+    limit = get_settings().qpcr_max_upload_bytes
+    if limit < 1:
+      raise HTTPException(status_code=503, detail="Sample upload limit is not configured safely")
+    content = await curve_file.read(limit + 1)
+    if len(content) > limit:
+      raise HTTPException(status_code=413, detail="Sample curve exceeds the configured upload limit")
     try:
       parsed = json.loads(content)
-      curve_data = parsed if isinstance(parsed, list) else parsed.get("curve_data")
+      if isinstance(parsed, list):
+        curve_data = parsed
+      elif isinstance(parsed, dict):
+        curve_data = parsed.get("curve_data")
+      else:
+        raise HTTPException(status_code=400, detail="Curve JSON must be an array or an object containing curve_data")
     except json.JSONDecodeError:
-      text = content.decode("utf-8").strip()
-      curve_data = [float(x) for x in text.replace(",", " ").split()]
+      try:
+        text = content.decode("utf-8").strip()
+        curve_data = [float(x) for x in text.replace(",", " ").split()]
+      except (UnicodeDecodeError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail="Curve file must contain valid UTF-8 JSON or numeric text") from exc
 
   sample_input = SampleInput(
     sample_id=sample_id,
@@ -59,13 +75,13 @@ async def upload_sample(
   return service.to_response(record)
 
 
-@router.get("/", response_model=list[SampleResponse])
+@router.get("/", response_model=list[SampleResponse], dependencies=[Depends(require_permission(Permission.SAMPLES_READ))])
 def list_samples(limit: int = 50, db: Session = Depends(get_db)) -> list[SampleResponse]:
   """List samples."""
   return SampleService(db).list_samples(limit=limit)
 
 
-@router.get("/{sample_id}", response_model=SampleResponse)
+@router.get("/{sample_id}", response_model=SampleResponse, dependencies=[Depends(require_permission(Permission.SAMPLES_READ))])
 def get_sample(sample_id: str, db: Session = Depends(get_db)) -> SampleResponse:
   """Get sample details."""
   service = SampleService(db)
