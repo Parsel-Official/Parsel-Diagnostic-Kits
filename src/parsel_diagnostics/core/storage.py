@@ -78,7 +78,7 @@ class StorageService:
     except Exception as exc:
       # Never silently read a potentially stale local copy in production.
       if get_settings().app_env != "development":
-        raise RuntimeError("Object storage download failed; local fallback is disabled outside development") from exc
+        raise RuntimeError("Object storage download failed; local fallback is disabled in production and staging") from exc
       local_path = self._local_fallback_path(object_key)
       return local_path.read_bytes()
 
