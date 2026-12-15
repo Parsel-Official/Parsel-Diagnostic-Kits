@@ -25,6 +25,15 @@ class StorageService:
       config=Config(signature_version="s3v4"),
     )
 
+  @staticmethod
+  def _local_fallback_path(object_key: str) -> Path:
+    """Resolve development fallback paths without allowing directory traversal."""
+    root = Path("data/uploads").resolve()
+    target = (root / object_key).resolve()
+    if not target.is_relative_to(root):
+      raise ValueError("Storage object key escapes the local upload directory")
+    return target
+
   def ensure_bucket(self) -> None:
     try:
       self.client.head_bucket(Bucket=self.bucket)
@@ -47,9 +56,9 @@ class StorageService:
     except Exception as exc:
       # A production import may contain sensitive laboratory data. Never silently
       # downgrade its retention destination to an application-local filesystem.
-      if get_settings().app_env == "production":
-        raise RuntimeError("Object storage upload failed; local fallback is disabled in production") from exc
-      local_path = Path("data/uploads") / object_key
+      if get_settings().app_env != "development":
+        raise RuntimeError("Object storage upload failed; local fallback is disabled outside development") from exc
+      local_path = self._local_fallback_path(object_key)
       local_path.parent.mkdir(parents=True, exist_ok=True)
       local_path.write_bytes(data)
       return str(local_path.resolve())
@@ -68,9 +77,9 @@ class StorageService:
       return buffer.getvalue()
     except Exception as exc:
       # Never silently read a potentially stale local copy in production.
-      if get_settings().app_env == "production":
-        raise RuntimeError("Object storage download failed; local fallback is disabled in production") from exc
-      local_path = Path("data/uploads") / object_key
+      if get_settings().app_env != "development":
+        raise RuntimeError("Object storage download failed; local fallback is disabled outside development") from exc
+      local_path = self._local_fallback_path(object_key)
       return local_path.read_bytes()
 
   def download_json(self, object_key: str) -> dict | list:
