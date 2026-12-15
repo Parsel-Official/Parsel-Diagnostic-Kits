@@ -121,3 +121,22 @@ def test_mapper_rejects_export_without_quantstudio_5_instrument_identity():
 
     with pytest.raises(QuantStudioMappingError, match="does not identify"):
         _map(export)
+
+
+def test_mapper_output_uses_same_normalization_as_qpcr_training_and_inference():
+    export = _synthetic_export(cycles=list(range(40, 0, -1)))
+    mapped = _map(export)
+
+    normalized = QPCRCurvePredictor._prepare_curves(mapped)
+
+    expected = np.arange(1, 41, dtype=np.float32).reshape(1, 40)
+    np.testing.assert_allclose(normalized, expected)
+
+
+def test_mapper_does_not_reorder_metadata_when_raw_cycles_are_unsorted():
+    export = _synthetic_export(cycles=[7, *[cycle for cycle in range(1, 41) if cycle != 7]])
+    mapped = _map(export)
+
+    assert mapped.loc[0, "Cyc1"] == 10.0
+    assert mapped.loc[0, "Cyc7"] == 70.0
+    assert mapped.loc[0, "Cyc40"] == 400.0
