@@ -113,7 +113,7 @@ def map_quantstudio_raw_to_qpcr_model(
         )
         output.append(record)
 
-    result = pd.DataFrame(output, columns=list(QPCR_CURVE_METADATA + QPCR_CYCLE_FEATURES))
+    provenance_columns = [\n        "instrument_model",\n        "filter_set",\n        "instrument_signal_type",\n        "signal_compatibility_reference",\n        "source_sha256",\n    ]\n    result = pd.DataFrame(\n        output, columns=list(QPCR_CURVE_METADATA) + provenance_columns + list(QPCR_CYCLE_FEATURES)\n    )
     if result.empty:
         raise QuantStudioMappingError("No complete QuantStudio wells are available for mapping")
     return result
