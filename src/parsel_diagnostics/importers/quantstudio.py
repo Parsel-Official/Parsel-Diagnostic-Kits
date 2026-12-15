@@ -7,6 +7,7 @@ signals to a trained model schema or assert equivalence with training data.
 from __future__ import annotations
 
 import csv
+import hashlib
 from dataclasses import dataclass
 
 import numpy as np
@@ -30,6 +31,7 @@ class QuantStudioExport:
   header: dict[str, str]
   raw_data: pd.DataFrame | None
   amplification_data: pd.DataFrame | None
+  source_sha256: str
 
 
 def _heading(line: str) -> str:
@@ -222,6 +224,8 @@ def parse_quantstudio_export(content: bytes | str) -> QuantStudioExport:
   Raw data and Amplification data are retained as separate tables because they
   represent different signal processing stages. Missing Delta Rn remains NaN.
   """
+  source_bytes = content if isinstance(content, bytes) else content.encode("utf-8")
+  source_sha256 = hashlib.sha256(source_bytes).hexdigest()
   if isinstance(content, bytes):
     try:
       text = content.decode("utf-8-sig")
@@ -252,4 +256,5 @@ def parse_quantstudio_export(content: bytes | str) -> QuantStudioExport:
     header=header,
     raw_data=_parse_raw_data(raw_data),
     amplification_data=_parse_amplification_data(amplification_data),
+    source_sha256=source_sha256,
   )
