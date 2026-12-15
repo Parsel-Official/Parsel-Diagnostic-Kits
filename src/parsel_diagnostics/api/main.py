@@ -25,6 +25,7 @@ from parsel_diagnostics.api.routes import (
   health,
   hitl,
   import_qpcr,
+  research_models,
   lis,
   ml,
   panels,
@@ -74,6 +75,7 @@ def create_app() -> FastAPI:
   app.include_router(calibration.router, prefix=prefix, tags=["Calibration"])
   app.include_router(batches.router, prefix=prefix, tags=["Batches"])
   app.include_router(import_qpcr.router, prefix=prefix, tags=["Import"])
+  app.include_router(research_models.router, prefix=prefix, tags=["Research Models"])
   app.include_router(diagnosis.router, prefix=prefix, tags=["Diagnosis"])
   app.include_router(validation.router, prefix=prefix, tags=["Validation"])
   app.include_router(changes.router, prefix=prefix, tags=["Change Control"])
