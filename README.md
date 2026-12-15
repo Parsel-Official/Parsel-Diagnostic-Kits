@@ -2,7 +2,7 @@
 
 Goal: develop a research-use-only (RUO) software platform for importing, quality-checking, and analyzing selected qPCR research data. Current QPCR-CURVE and HIV-DILUTION modules do not make disease diagnoses.
 
-> **Current validation boundary — Research Use Only (RUO):** The current models are not clinically validated. Do not use them for screening, diagnosis, treatment decisions, patient reports, or patient viral-load estimation. The /diagnosis/* and advanced DSS sections below describe legacy prototype/roadmap capabilities, not approved clinical functionality.
+> **Current validation boundary — Research Use Only (RUO):** The current models are not clinically validated. Do not use them for screening, diagnosis, treatment decisions, patient reports, or patient viral-load estimation. The legacy /diagnosis/* API is enabled only in local development. Staging and production must set LEGACY_DIAGNOSTIC_API_ENABLED=false; configuration validation rejects enabling it outside development. Advanced DSS sections below describe legacy prototype/roadmap capabilities, not approved clinical functionality.
 
 
 ## Infrastructure Architecture
@@ -28,7 +28,7 @@ Goal: develop a research-use-only (RUO) software platform for importing, quality
 | PostgreSQL | 5432 | Stores samples and diagnosis results |
 | Redis | 6379 | Celery queue |
 | MinIO Server (Chainguard container) (S3-compatible) | 9000/9001 | Stores raw curves |
-| API | 8000 | Diagnosis REST API |
+| API | 8000 | Research and data-management REST API |
 
 ## Inputs
 
@@ -103,7 +103,7 @@ alembic upgrade head
 pip install -e ".[edge]"
 ```
 
-## Phase 4 — Advanced Decision Support
+## Phase 4 — Advanced Decision Support (Legacy Prototype / Not Clinically Validated)
 
 - Multi-disease/marker panel: `POST /api/v1/panels/` · `POST /api/v1/panels/analyze` (default `RESP-V1`)
 - Clinical explainability for the physician/biologist in the diagnosis report (`clinical_explanation`)
@@ -133,13 +133,13 @@ pytest tests/test_phase4_advanced_dss.py -q
 
 ## Synthetic Data Generation Formula
 
-Data generation for diagnostic kits includes simulation of raw signals and final results.
+Data generation creates synthetic signals and software-test labels only; it does not generate clinical evidence or patient results.
 
 ### Suggested Formula for qPCR Data
 
 1. **Baseline signal modeling**: for each sample, an exponential growth curve (Sigmoid) with different parameters (slope, inflection point) is generated.
 2. **Adding noise and error**: background noise (Gaussian), exponential phase fluctuations, and systematic calibration errors.
-3. **Generating clinical data**: each sample is assigned a true status (positive/negative).
+3. **Generating synthetic research labels**: simulated curves receive artificial labels for software testing only; these are not clinical ground truth.
 4. **Generating the final dataset**: a database of extracted features (Ct value) with true labels.
 
 ```bash
