@@ -81,8 +81,14 @@ def test_quantstudio_parser_rejects_non_numeric_raw_measurements():
 
 def test_quantstudio_parser_rejects_incomplete_required_section_columns():
   content = _export_text().replace(
-    "Well\tCycle\tFAM\tROX",
-    "Well\tFAM\tROX",
+    "Well\tCycle\tFAM\tROX\n"
+    "1\t1\t100.0\t20.0\n"
+    "1\t2\t105.0\t20.5\n"
+    "2\t1\t80.0\t18.0\n",
+    "Well\tFAM\tROX\n"
+    "1\t100.0\t20.0\n"
+    "1\t105.0\t20.5\n"
+    "2\t80.0\t18.0\n",
   )
 
   with pytest.raises(ValueError, match="Well.*Cycle"):
