@@ -26,7 +26,7 @@ def _manifest_path(configured_path: str, label: str) -> Path:
     """Resolve manifests only from the controlled model-artifact directory."""
     if not configured_path:
         raise HTTPException(status_code=503, detail=f"{label} model manifest is not configured")
-    root = Path("data/models").resolve()
+    root = Path(get_settings().model_path).resolve()
     path = Path(configured_path).resolve()
     if not path.is_relative_to(root):
         raise HTTPException(status_code=503, detail=f"{label} model manifest must be inside data/models")
