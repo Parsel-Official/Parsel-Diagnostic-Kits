@@ -24,7 +24,7 @@ def test_staging_does_not_mount_legacy_diagnosis_routes(monkeypatch):
     monkeypatch.setattr(api_main, "get_settings", lambda: settings)
 
     app = api_main.create_app()
-    paths = {route.path for route in app.routes}
+    paths = set(app.openapi()["paths"])
 
     assert "/api/v1/research-models/qpcr-curve" in paths
     assert not any(path.startswith("/api/v1/diagnosis/") for path in paths)
