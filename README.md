@@ -2,7 +2,7 @@
 
 Goal: develop a research-use-only (RUO) software platform for importing, quality-checking, and analyzing selected qPCR research data. Current QPCR-CURVE and HIV-DILUTION modules do not make disease diagnoses.
 
-> **Current validation boundary — Research Use Only (RUO):** The current models are not clinically validated. Do not use them for screening, diagnosis, treatment decisions, patient reports, or patient viral-load estimation. The legacy /diagnosis/* API is enabled only in local development. Staging and production must set LEGACY_DIAGNOSTIC_API_ENABLED=false; configuration validation rejects enabling it outside development. Advanced DSS sections below describe legacy prototype/roadmap capabilities, not approved clinical functionality.
+> **Current validation boundary — Research Use Only (RUO):** The current models are not clinically validated. Do not use them for screening, diagnosis, treatment decisions, patient reports, or patient viral-load estimation. The legacy /diagnosis/* and advanced DSS APIs are enabled only in local development. Staging and production must set LEGACY_DIAGNOSTIC_API_ENABLED=false and LEGACY_DSS_API_ENABLED=false; configuration validation rejects enabling them outside development. These routes describe legacy prototype/roadmap capabilities, not approved clinical functionality.
 
 
 ## Infrastructure Architecture
