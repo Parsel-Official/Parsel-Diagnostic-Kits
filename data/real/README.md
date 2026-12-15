@@ -18,3 +18,6 @@ Current QPCR-CURVE research files are under `qpcr_amp_call/`:
 The source files and retrieval SHA-256 values are recorded in `metadata/download_manifest.json`. The raw files are local-only and must not be committed.
 
 See [docs/DATASET_INVENTORY.md](../../docs/DATASET_INVENTORY.md).
+
+
+Archive and ingestion verification (2026-12-15): both available ZIP archives passed CRC/member-safety checks. The TAC raw training file was reconstructed into 76,800 40-cycle curves; 56,539 labelled rows matched one-to-one, with 20,261 raw curves left unlabelled and excluded from the labelled feature matrix. Focused software tests: 25 passed. This verifies archive/data ingestion and software behavior, not instrument compatibility or relevant-laboratory performance. See `docs/evidence/qpcr_public_data_ingestion_validation.md` and its JSON result.

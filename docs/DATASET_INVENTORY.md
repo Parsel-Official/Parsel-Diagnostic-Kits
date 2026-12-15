@@ -63,3 +63,11 @@ The CSV importer accepts Ct-only rows, curve-vector rows, and numbered cycle-col
 4. Split qPCR-amp-call by card/run group, not random well-level rows.
 5. Keep external EQA and any independent reference set out of training and model selection.
 6. Public datasets support analytical research only; they do not establish clinical performance or TRL 5 in a relevant laboratory environment.
+
+
+### Archive and raw-curve ingestion verification (2026-12-15)
+
+- Both local public ZIP archives passed CRC checks; no duplicate member names, unsafe paths, encrypted members or symlink members were found. The qPCR-amp-call archive had 30 members (149,866,388 uncompressed bytes); the artus HIV-1 Dataverse archive had 3 members (5,944,866 uncompressed bytes).
+- The TAC raw source was reconstructed into 76,800 curves (100 cards × 2 channels × 384 wells; 40 cycles each). All 56,539 labelled reference rows joined one-to-one to reconstructed curves; 20,261 reconstructed curves had no reference label and were excluded from the labelled feature matrix. The final matrix contains exactly 40 cycle columns and no non-finite values.
+- Focused local tests: 25 passed across curve reconstruction, feature extraction, QuantStudio export parsing and mapper behavior.
+- These results verify data ingestion and software behavior only. They do not prove QuantStudio/TAC signal equivalence or relevant-laboratory validation. Formal TRL remains 4. See [ingestion validation report](evidence/qpcr_public_data_ingestion_validation.md) and [machine-readable results](evidence/qpcr_public_data_ingestion_validation.json).
