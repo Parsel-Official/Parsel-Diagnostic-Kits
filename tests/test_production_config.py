@@ -22,6 +22,7 @@ def test_production_settings_accept_explicit_hardened_values():
         _env_file=None,
         app_env="production",
         auth_enabled=True,
+        legacy_diagnostic_api_enabled=False,
         debug=False,
         pipeline_mode="production",
         secret_key="production-jwt-secret-value-at-least-32-chars",
