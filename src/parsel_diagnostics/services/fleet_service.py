@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from parsel_diagnostics.core.config import get_settings
 from parsel_diagnostics.edge.bundle import build_locked_edge_bundle
-from parsel_diagnostics.models.fleet import EdgeDevice, FleetModelRelease
+from parsel_diagnostics.models.fleet import Center, EdgeDevice, FleetModelRelease, Tenant
 from parsel_diagnostics.schemas import (
   DeviceModelAck,
   EdgeDeviceCreate,
@@ -41,6 +41,19 @@ class FleetService:
     self.audit = AuditTrailService(db)
 
   def register_device(self, body: EdgeDeviceCreate, **actor) -> EdgeDevice:
+    tenant = self.db.query(Tenant).filter(
+      Tenant.tenant_id == body.tenant_id,
+      Tenant.status == "active",
+    ).first()
+    if not tenant:
+      raise FleetError("Device tenant does not exist or is not active")
+    center = self.db.query(Center).filter(
+      Center.center_id == body.center_id,
+      Center.tenant_id == body.tenant_id,
+      Center.status == "active",
+    ).first()
+    if not center:
+      raise FleetError("Device center does not belong to the selected active tenant")
     if self.db.query(EdgeDevice).filter(EdgeDevice.device_id == body.device_id).first():
       raise FleetError(f"Duplicate device: {body.device_id}")
     row = EdgeDevice(

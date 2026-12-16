@@ -186,6 +186,26 @@ def test_fleet_device_register_and_manifest_empty(db_session):
     fleet.get_manifest_for_device("DEV-99")
 
 
+def test_fleet_device_registration_rejects_cross_tenant_center(db_session):
+  from parsel_diagnostics.services.fleet_service import FleetError
+
+  tenants = TenantService(db_session)
+  tenants.create_tenant(TenantCreate(tenant_id="T-A", name="Tenant A"))
+  tenants.create_tenant(TenantCreate(tenant_id="T-B", name="Tenant B"))
+  tenants.create_center(CenterCreate(center_id="C-A", tenant_id="T-A", name="Center A"))
+  tenants.create_center(CenterCreate(center_id="C-B", tenant_id="T-B", name="Center B"))
+
+  with pytest.raises(FleetError, match="does not belong"):
+    FleetService(db_session).register_device(
+      EdgeDeviceCreate(
+        device_id="DEV-CROSS-TENANT",
+        center_id="C-B",
+        tenant_id="T-A",
+        label="Invalid cross-tenant device",
+      )
+    )
+
+
 def test_bundle_signature_roundtrip():
   from parsel_diagnostics.edge.bundle import _sign
 
