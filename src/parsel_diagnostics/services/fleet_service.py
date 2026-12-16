@@ -85,8 +85,9 @@ class FleetService:
     return q.order_by(EdgeDevice.created_at.desc()).all()
 
   def create_release(self, body: FleetReleaseCreate, **actor) -> FleetModelRelease:
-    if not 0.0 <= body.rollout_pct <= 100.0:
-      raise FleetError("Release rollout percentage must be between 0 and 100")
+    rollout_pct = float(body.rollout_pct)
+    if not rollout_pct.is_integer() or not 0.0 <= rollout_pct <= 100.0:
+      raise FleetError("Release rollout percentage must be an integer between 0 and 100")
     if body.target_tenant_id:
       tenant = self.db.query(Tenant).filter(
         Tenant.tenant_id == body.target_tenant_id,
@@ -170,7 +171,7 @@ class FleetService:
         continue
       # rollout sticky by device_id hash
       bucket = int(hashlib.md5(device_id.encode()).hexdigest(), 16) % 100
-      if bucket < float(cand.rollout_pct):
+      if bucket < int(cand.rollout_pct):
         release = cand
         break
     if not release:
@@ -212,7 +213,7 @@ class FleetService:
     if not published_release:
       raise FleetError("Acknowledged model is not a published release for this device tenant")
     rollout_bucket = int(hashlib.md5(device.device_id.encode()).hexdigest(), 16) % 100
-    if rollout_bucket >= float(published_release.rollout_pct):
+    if rollout_bucket >= int(published_release.rollout_pct):
       raise FleetError("Acknowledged model is outside this device's rollout allocation")
     device.model_version = body.model_version
     device.onnx_checksum = body.checksum_sha256

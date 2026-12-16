@@ -329,6 +329,20 @@ def test_fleet_release_rejects_unknown_target_tenant_and_out_of_range_rollout(db
   with pytest.raises(ValidationError):
     from parsel_diagnostics.schemas import FleetReleaseCreate
     FleetReleaseCreate(model_version="v1", rollout_pct=101)
+  with pytest.raises(ValidationError):
+    FleetReleaseCreate(model_version="v1", rollout_pct=0.5)
+
+  with pytest.raises(ValidationError):
+    FleetReleaseCreate(model_version="v1", rollout_pct=float("nan"))
+
+  from parsel_diagnostics.schemas import DeviceModelAck
+  with pytest.raises(ValidationError):
+    DeviceModelAck(
+      device_id="DEVICE-A",
+      model_version="v1",
+      checksum_sha256="a" * 64,
+      latency_p95_ms=-1,
+    )
 
   with pytest.raises(FleetError, match="target tenant"):
     FleetService(db_session).create_release(

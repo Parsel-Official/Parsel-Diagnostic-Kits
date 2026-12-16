@@ -581,9 +581,9 @@ class CenterResponse(BaseModel):
 
 
 class EdgeDeviceCreate(BaseModel):
-  device_id: str
-  center_id: str
-  tenant_id: str
+  device_id: str = Field(min_length=1, max_length=64)
+  center_id: str = Field(min_length=1, max_length=64)
+  tenant_id: str = Field(min_length=1, max_length=64)
   label: str | None = None
   device_token: str | None = None
 
@@ -606,7 +606,7 @@ class EdgeDeviceResponse(BaseModel):
 class FleetReleaseCreate(BaseModel):
   model_version: str = Field(min_length=1, max_length=64)
   target_tenant_id: str | None = None
-  rollout_pct: float = Field(default=100.0, ge=0.0, le=100.0)
+  rollout_pct: int = Field(default=100, ge=0, le=100)
   publish: bool = False
 
 
@@ -639,7 +639,7 @@ class DeviceModelAck(BaseModel):
   device_id: str = Field(min_length=1, max_length=64)
   model_version: str = Field(min_length=1, max_length=64)
   checksum_sha256: str = Field(pattern=r"^[0-9a-fA-F]{64}$")
-  latency_p95_ms: float | None = None
+  latency_p95_ms: float | None = Field(default=None, ge=0.0, allow_inf_nan=False)
   sla_ok: bool | None = None
 
 
