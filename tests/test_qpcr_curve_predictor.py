@@ -58,6 +58,7 @@ def _predictor(tmp_path, monkeypatch, threshold=0.5):
 
 def test_qpcr_curve_predictor_returns_amplification_and_ct_not_disease(tmp_path, monkeypatch):
   predictor = _predictor(tmp_path, monkeypatch)
+  assert predictor.preprocessing_version == qpcr_curve.QPCR_PREPROCESSING_VERSION
 
   result = predictor.predict(_records())
 

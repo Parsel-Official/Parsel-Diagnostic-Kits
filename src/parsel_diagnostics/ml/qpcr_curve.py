@@ -56,6 +56,7 @@ class QPCRCurvePredictor:
     self.classifier = joblib.load(classifier_file)
     self.ct_regressor = joblib.load(regressor_file)
     self.threshold = float(threshold)
+    self.preprocessing_version = QPCR_PREPROCESSING_VERSION
 
     for label, model in (
       ("qPCR amplification classifier", self.classifier),

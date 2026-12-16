@@ -54,3 +54,8 @@ artifacts/
 data/uploads/
 data/offline/*.db
 !data/offline/.gitkeep
+
+# Runtime research-model bundles (rebuild from documented source artifacts)
+data/models/**/*.joblib
+data/models/qpcr_curve/manifest.json
+data/models/hiv_standard/manifest.json
