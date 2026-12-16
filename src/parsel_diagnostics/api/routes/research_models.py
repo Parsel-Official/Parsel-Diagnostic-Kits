@@ -15,6 +15,7 @@ from parsel_diagnostics.api.deps import CurrentUser, require_permission
 from parsel_diagnostics.core.config import get_settings
 from parsel_diagnostics.core.database import get_db
 from parsel_diagnostics.core.rbac import Permission
+from parsel_diagnostics.core.storage import StorageService
 from parsel_diagnostics.ml.hiv_dilution import HIVStandardModelError, HIVStandardPredictor
 from parsel_diagnostics.ml.qpcr_curve import QPCRCurveModelError, QPCRCurvePredictor
 from parsel_diagnostics.services.audit_trail import AuditTrailService
@@ -37,8 +38,8 @@ def _manifest_path(configured_path: str, label: str) -> Path:
     return path
 
 
-async def _read_csv_upload(file: UploadFile) -> tuple[pd.DataFrame, str]:
-    """Bound request memory before parsing a research input CSV."""
+async def _read_csv_upload(file: UploadFile) -> tuple[pd.DataFrame, str, bytes]:
+    """Bound request memory before parsing and retain the exact uploaded bytes."""
     limit = get_settings().qpcr_max_upload_bytes
     if limit < 1:
         raise HTTPException(status_code=503, detail="Research upload limit is not configured safely")
@@ -54,8 +55,32 @@ async def _read_csv_upload(file: UploadFile) -> tuple[pd.DataFrame, str]:
         raise HTTPException(status_code=400, detail="Research input must be a valid UTF-8 CSV file") from exc
     if frame.empty or len(frame) > MAX_ROWS:
         raise HTTPException(status_code=400, detail=f"Research input must contain 1 to {MAX_ROWS} rows")
-    return frame, digest
+    return frame, digest, content
 
+
+def archive_research_source(content: bytes, module_id: str) -> str:
+    """Store exact source bytes under a module-specific content-addressed object key."""
+    if module_id not in {"QPCR-CURVE", "HIV-DILUTION"}:
+        raise ValueError("Unsupported research inference module")
+    digest = hashlib.sha256(content).hexdigest()
+    module_path = module_id.casefold()
+    object_key = f"research-inference/{module_path}/{digest[:2]}/{digest}.csv"
+    return StorageService().upload_bytes(
+        content,
+        object_key,
+        content_type="text/csv",
+    )
+
+
+def _archive_research_source_or_503(content: bytes, module_id: str) -> str:
+    """Fail closed with a service-unavailable response when source retention fails."""
+    try:
+        return archive_research_source(content, module_id)
+    except (OSError, RuntimeError) as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Research source archive is unavailable; the request was not completed",
+        ) from exc
 
 def _records_for_response(frame: pd.DataFrame) -> list[dict]:
     """Convert non-finite numeric outputs to JSON nulls before response validation."""
@@ -99,7 +124,7 @@ async def infer_qpcr_curve(
     user: CurrentUser = Depends(require_permission(Permission.ML_MANAGE)),
 ) -> dict:
     """Research-only qPCR amplification/Ct estimates; never a disease diagnosis."""
-    frame, input_sha256 = await _read_csv_upload(file)
+    frame, input_sha256, content = await _read_csv_upload(file)
     manifest = _manifest_path(get_settings().qpcr_curve_manifest_path, "qPCR-CURVE")
     try:
         predictor = QPCRCurvePredictor.from_manifest(manifest)
@@ -107,10 +132,14 @@ async def infer_qpcr_curve(
     except (QPCRCurveModelError, OSError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=f"qPCR research inference rejected: {exc}") from exc
 
+    raw_file_uri = _archive_research_source_or_503(content, "QPCR-CURVE")
     _audit(
         db, user, "research.qpcr_curve_inferred", input_sha256, "QPCR-CURVE",
         {
             "input_sha256": input_sha256,
+            "raw_file_uri": raw_file_uri,
+            "file_size_bytes": len(content),
+            "filename": file.filename or "unnamed",
             "rows": len(result),
             "classifier_sha256": predictor.classifier_sha256,
             "ct_regressor_sha256": predictor.ct_regressor_sha256,
@@ -142,7 +171,7 @@ async def infer_hiv_standard_dilution(
     user: CurrentUser = Depends(require_permission(Permission.ML_MANAGE)),
 ) -> dict:
     """Research-only estimates for standard-dilution rows; rejects patient samples."""
-    frame, input_sha256 = await _read_csv_upload(file)
+    frame, input_sha256, content = await _read_csv_upload(file)
     manifest = _manifest_path(get_settings().hiv_standard_manifest_path, "HIV-DILUTION")
     try:
         predictor = HIVStandardPredictor.from_manifest(manifest)
@@ -150,10 +179,14 @@ async def infer_hiv_standard_dilution(
     except (HIVStandardModelError, OSError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=f"HIV standard research inference rejected: {exc}") from exc
 
+    raw_file_uri = _archive_research_source_or_503(content, "HIV-DILUTION")
     _audit(
         db, user, "research.hiv_standard_inferred", input_sha256, "HIV-DILUTION",
         {
             "input_sha256": input_sha256,
+            "raw_file_uri": raw_file_uri,
+            "file_size_bytes": len(content),
+            "filename": file.filename or "unnamed",
             "rows": len(result),
             "model_sha256": predictor.model_sha256,
             "preprocessing_version": predictor.preprocessing_version,

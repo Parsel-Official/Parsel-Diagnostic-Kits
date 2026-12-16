@@ -23,13 +23,14 @@ async def test_read_csv_upload_returns_frame_and_exact_input_hash(monkeypatch):
     )
     upload = UploadFile(filename="research.csv", file=BytesIO(payload))
 
-    frame, digest = await research_models._read_csv_upload(upload)
+    frame, digest, content = await research_models._read_csv_upload(upload)
 
     assert frame.to_dict(orient="records") == [
         {"sample_id": "S-1", "value": 1.5},
         {"sample_id": "S-2", "value": 2.5},
     ]
     assert digest == hashlib.sha256(payload).hexdigest()
+    assert content == payload
 
 
 @pytest.mark.asyncio
@@ -317,3 +318,28 @@ def test_research_response_rejects_preprocessing_version_from_other_module():
       ct_use_permitted=False,
       rows=[],
     )
+
+
+def test_archive_research_source_uses_module_specific_content_addressed_key(monkeypatch):
+    captured = {}
+
+    class FakeStorage:
+        def upload_bytes(self, data, object_key, content_type):
+            captured.update(data=data, object_key=object_key, content_type=content_type)
+            return f"s3://research-test/{object_key}"
+
+    monkeypatch.setattr(research_models, "StorageService", FakeStorage)
+    source = b"type,serial,run\nstd,STD-1,RUN-1\n"
+    digest = hashlib.sha256(source).hexdigest()
+
+    uri = research_models.archive_research_source(source, "HIV-DILUTION")
+
+    assert captured["data"] == source
+    assert captured["object_key"] == f"research-inference/hiv-dilution/{digest[:2]}/{digest}.csv"
+    assert captured["content_type"] == "text/csv"
+    assert uri == f"s3://research-test/research-inference/hiv-dilution/{digest[:2]}/{digest}.csv"
+
+
+def test_archive_research_source_rejects_unknown_module():
+    with pytest.raises(ValueError, match="Unsupported research inference module"):
+        research_models.archive_research_source(b"source", "UNKNOWN")

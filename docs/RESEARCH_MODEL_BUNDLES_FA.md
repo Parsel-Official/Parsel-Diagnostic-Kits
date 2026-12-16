@@ -36,6 +36,14 @@ python scripts/package_research_models.py --source-root artifacts --output-root 
 
 در Docker Compose این مسیرها به `/data/models` نگاشت شده و پوشه `data` میزبان به کانتینر متصل می‌شود. بنابراین بسته‌های runtime باید پیش از اجرای API روی میزبان در مسیر `data/models` قرار گرفته باشند.
 
+## ردیابی فایل‌های ورودی inference
+
+فایل CSV اصلی هر درخواست معتبر پس از اجرای موفق مدل، بدون تغییر در Object Storage و با کلید content-addressed ذخیره می‌شود:
+
+- مسیر qPCR: research-inference/qpcr-curve/{sha256-prefix}/{sha256}.csv
+- مسیر HIV-DILUTION: research-inference/hiv-dilution/{sha256-prefix}/{sha256}.csv
+- رویداد audit شامل SHA-256، URI ذخیره‌سازی، اندازه و نام فایل، شناسه ماژول، نسخه preprocessing و checksum مدل است.
+- اگر آرشیو فایل در دسترس نباشد، endpoint پاسخ 503 می‌دهد و نتیجه inference را برنمی‌گرداند؛ در محیط غیرتوسعه هیچ fallback محلی مجاز نیست.
 ## آزمون بسته و API
 
 پس از بسته‌بندی، آزمون‌های قرارداد API و loaderهای هر دو مدل را اجرا کنید:

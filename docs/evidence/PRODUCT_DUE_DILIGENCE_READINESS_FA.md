@@ -110,3 +110,29 @@ The endpoint now records the protocol as `blocked`, marks `passed=false`, record
 ## Review entry
 
 The reviewer should record name, role/qualification, organization, review date, exact commit SHA, documents inspected, deviations, decision, conditions and signature in a controlled record outside this developer-authored draft.
+
+## Software readiness update - 16 December 2026
+
+This section supersedes earlier statements in this document that the two research inference modules had no dedicated API endpoints.
+
+### Current software changes
+
+- Dedicated authenticated upload/inference endpoints are implemented:
+  - `POST /api/v1/research-models/qpcr-curve`
+  - `POST /api/v1/research-models/hiv-dilution`
+- Both endpoints require `ML_MANAGE`, enforce a bounded CSV upload, restrict model manifests to the configured model directory, hash the exact uploaded bytes, emit module-specific audit events and return a typed research-only response.
+- The qPCR response explicitly marks Ct as exploratory and not permitted for operational use. The HIV endpoint only accepts standard-dilution rows through its predictor and does not return qPCR Ct metadata.
+- HTTP-level regression tests now cover successful uploads to both routes, permission rejection, upload-size rejection, response contracts and audit module identifiers.
+- Research model packaging now stages and verifies bundles before publishing them. A failed load or checksum validation preserves the previous valid bundle.
+- qPCR models are reserialized during packaging to refresh legacy XGBoost pickle state. Both source and packaged SHA-256 values are retained in the manifest.
+- Research inference uploads are archived as exact content-addressed CSV objects under module-specific S3 keys. Their URI, SHA-256, filename, size, model checksum and module identifier are recorded in audit; an unavailable archive returns 503 and the inference result is not returned.
+- The runtime handoff ZIP was rebuilt from the reserialized model bundles; all seven files passed SHA-256 verification after extraction.
+
+### Verification records
+
+- Commit `71e0da6`: CI and Infrastructure Integration completed successfully. CI recorded 230 passed, 2 skipped; the infrastructure workflow verified PostgreSQL, Redis, MinIO, API, Celery, password-rotation migration rollback/upgrade, and PostgreSQL backup/restore.
+- Commit `41acf17`: GitHub CI completed Unit Tests with **234 passed, 2 skipped and 1 non-blocking warning**. Lint, public archive audit, dependency vulnerability audit and SPDX SBOM generation also succeeded. Docker Build and Infrastructure Integration were still running when this update was prepared.
+- Commit `1ac655a`: added HTTP-level research endpoint tests. GitHub Actions completed successfully: **238 passed, 2 skipped and 1 non-blocking warning**; Lint, public archive audit, dependency vulnerability audit, SPDX SBOM, Docker Build and Infrastructure Integration all passed.
+- The dependency audit for commit `41acf17` reported: **No known vulnerabilities found**. The SPDX SBOM was generated and uploaded as a GitHub Actions artifact.
+
+Latest source commit at the time of writing: `1ac655a2aabb4d488bbe9dccaf4c941eeffc9fa8`.
