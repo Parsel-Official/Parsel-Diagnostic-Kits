@@ -73,3 +73,10 @@ The authenticated endpoint `POST /api/v1/import/quantstudio/preview` parses a Qu
 The exact uploaded bytes are stored under a SHA-256-addressed `.txt` object key and the `qpcr.quantstudio_previewed` audit event records the hash, storage URI, parser version and section summary. The endpoint is fail-closed if source archival fails. The response always marks `signal_compatibility_status=not_established` and `diagnostic_use_permitted=false`. It is an ingestion/inspection path only: it does not call the QuantStudio model mapper, does not persist samples, and does not establish that the file's signal representation matches model training data.
 
 The parser and preview API are covered by synthetic export fixtures and regression tests. A public QS5 example workbook is not a physical instrument run; no physical QuantStudio export has been accepted as compatibility evidence in this software-only checkpoint.
+
+
+### QuantStudio signal semantics — official export specification
+
+Thermo Fisher's QuantStudio 3/5 export guide distinguishes the signal stages: Raw Data contains unnormalized fluorescence per filter set; Amplification Data contains Rn normalized to the passive reference and, when exported, baseline-compensated Delta Rn. The preview response therefore exposes the Passive Reference metadata and the Amplification Data measurement-column names separately from Raw Data filter-set names. It does not convert one stage into another.
+
+The optional mapper's reporter/passive-reference division is only a candidate transformation. It must not be described as vendor Rn or treated as equivalent to the training signal without a paired, independently reviewed comparison. Source: Thermo Fisher Scientific, *QuantStudio Design and Analysis desktop Software Command-Line Application Guide*, publication MAN0010409, pp. 27–34: https://documents.thermofisher.com/TFS-Assets/LSG/manuals/MAN0010409_QuantStudio_CLA_UG.pdf

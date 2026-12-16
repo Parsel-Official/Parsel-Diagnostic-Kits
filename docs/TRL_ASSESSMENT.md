@@ -154,3 +154,10 @@ Reproduction and metrics: `scripts/audit_hiv_raw_curve_feature_reconstruction.py
 The QuantStudio text parser now retains Sample Setup, Raw Data, Amplification Data, Multicomponent Data and Results sections. An authenticated `POST /api/v1/import/quantstudio/preview` endpoint archives the exact source bytes, writes a hash-chained audit event, and returns a metadata-only preview. It does not persist sample records, expose sample names/raw signal values, invoke the model mapper, or run inference. Its response hard-codes signal compatibility as not established and diagnostic use as prohibited.
 
 The parser and endpoint passed 16 focused synthetic-fixture tests and Ruff checks. This closes a software-side file-inspection gap only. No physical QuantStudio export was used, no model signal compatibility was approved, and overall product TRL remains 4.
+
+
+## Dated update — 2026-12-16 QuantStudio signal-stage distinction
+
+The official QuantStudio 3/5 export specification distinguishes unnormalized Raw Data filter-set fluorescence from Amplification Data Rn (normalized to passive reference) and optional Delta Rn (baseline-compensated). The preview API now returns the declared passive-reference dye and Amplification Data measurement-column names. The mapper documentation explicitly treats reporter/passive-reference division as a candidate transform, not a proven recreation of vendor Rn. No signal mapping or inference was enabled; overall TRL remains 4.
+
+Reference: Thermo Fisher Scientific, *QuantStudio Design and Analysis desktop Software Command-Line Application Guide*, MAN0010409, pp. 27–34: https://documents.thermofisher.com/TFS-Assets/LSG/manuals/MAN0010409_QuantStudio_CLA_UG.pdf

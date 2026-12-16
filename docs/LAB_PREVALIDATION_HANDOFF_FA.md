@@ -102,3 +102,10 @@ docker compose ps
 - فایل اصلی با SHA-256 آرشیو و رویداد Audit ثبت می‌شود. پاسخ فقط metadata و شمارنده‌ها را برمی‌گرداند و شامل نام نمونه‌ها یا مقادیر خام سیگنال نیست.
 - این endpoint هیچ رکورد نمونه‌ای ایجاد نمی‌کند و هیچ مدل یا پیش‌بینی‌ای را اجرا نمی‌کند. وضعیت سازگاری سیگنال همواره `not_established` و مجوز استفاده تشخیصی `false` است.
 - آزمون‌های این مسیر با fixture مصنوعی انجام شده‌اند؛ این نتیجه به معنی اعتبارسنجی خروجی فیزیکی QuantStudio یا فعال بودن mapper نیست.
+
+
+## الحاقیه تفکیک مراحل سیگنال QuantStudio — ۲۰۲۶-۱۲-۱۶
+
+طبق راهنمای رسمی QuantStudio 3/5، Raw Data فلورسانس خام و نرمال‌نشده هر filter set است؛ Amplification Data شامل Rn نرمال‌شده با مرجع غیرفعال و در صورت وجود Delta Rn جبران‌شده از baseline است. پیش‌نمایش سامانه اکنون رنگ Passive Reference و نام ستون‌های اندازه‌گیری Amplification Data را جداگانه نمایش می‌دهد. تقسیم دستی reporter بر passive reference صرفاً یک تبدیل کاندید است و تا مقایسه جفت‌شده نباید معادل Rn یا سیگنال آموزشی مدل فرض شود.
+
+مرجع: Thermo Fisher Scientific, MAN0010409, صفحات ۲۷ تا ۳۴: https://documents.thermofisher.com/TFS-Assets/LSG/manuals/MAN0010409_QuantStudio_CLA_UG.pdf

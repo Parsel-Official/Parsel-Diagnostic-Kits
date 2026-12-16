@@ -1,4 +1,4 @@
-﻿"""API tests for the non-inference QuantStudio import preview."""
+"""API tests for the non-inference QuantStudio import preview."""
 
 import uuid
 from types import SimpleNamespace
@@ -38,6 +38,7 @@ def _quantstudio_text() -> str:
     return (
         "* Instrument Type = QuantStudio 5\n"
         "* Instrument Serial Number = QS5-DEMO-001\n"
+        "* Passive Reference = ROX\n"
         "* Experiment Name = Preview Demo\n"
         "Sample Setup Data\n"
         "Well\tSample Name\tTarget Name\tTask\tReporter\n"
@@ -113,6 +114,7 @@ def test_quantstudio_preview_archives_exact_file_and_returns_metadata_only(monke
     assert payload["instrument_model"] == "QuantStudio 5"
     assert payload["instrument_serial"] == "QS5-DEMO-001"
     assert payload["experiment_name"] == "Preview Demo"
+    assert payload["passive_reference_dye"] == "ROX"
     assert payload["raw_rows"] == 3
     assert payload["raw_wells"] == 2
     assert payload["raw_cycles"] == 2
@@ -124,6 +126,7 @@ def test_quantstudio_preview_archives_exact_file_and_returns_metadata_only(monke
     assert payload["amplification_rows"] == 3
     assert payload["amplification_wells"] == 2
     assert payload["amplification_targets"] == ["TARGET-A"]
+    assert payload["amplification_measurement_columns"] == ["Rn", "Delta Rn"]
     assert payload["results_rows"] == 2
     assert "DEMO-SAMPLE-01" not in response.text
     assert "100.0" not in response.text
@@ -185,4 +188,3 @@ def test_quantstudio_preview_fails_closed_when_source_archive_fails(monkeypatch)
     assert response.status_code == 503
     assert "archive is unavailable" in response.json()["detail"]
     assert _AuditRecorder.events == []
-

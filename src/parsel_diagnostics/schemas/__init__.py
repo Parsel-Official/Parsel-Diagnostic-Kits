@@ -111,6 +111,7 @@ class QuantStudioPreviewResponse(BaseModel):
   instrument_model: str
   instrument_serial: str | None = None
   experiment_name: str | None = None
+  passive_reference_dye: str | None = None
   raw_rows: int = Field(ge=0)
   raw_wells: int = Field(ge=0)
   raw_cycles: int = Field(ge=0)
@@ -123,6 +124,7 @@ class QuantStudioPreviewResponse(BaseModel):
   amplification_rows: int = Field(ge=0)
   amplification_wells: int = Field(ge=0)
   amplification_targets: list[str] = Field(default_factory=list)
+  amplification_measurement_columns: list[str] = Field(default_factory=list)
   multicomponent_rows: int = Field(ge=0)
   results_rows: int = Field(ge=0)
   results_columns: list[str] = Field(default_factory=list)

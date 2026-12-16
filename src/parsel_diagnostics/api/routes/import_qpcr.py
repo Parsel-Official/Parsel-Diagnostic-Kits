@@ -234,9 +234,14 @@ async def preview_quantstudio_export(
 
   amplification_wells = 0
   amplification_targets: list[str] = []
+  amplification_columns: list[str] = []
   if amplification is not None:
     amplification_wells = int(amplification["Well"].nunique())
     amplification_targets = sorted(amplification["Target Name"].astype(str).unique().tolist())
+    amplification_columns = [
+      column for column in amplification.columns
+      if column not in {"Well", "Cycle", "Target Name"}
+    ]
 
   try:
     raw_file_uri = archive_qpcr_source(content, "quantstudio")
@@ -264,12 +269,14 @@ async def preview_quantstudio_export(
       "parser": "quantstudio",
       "parser_version": __version__,
       "instrument_model": parsed.header.get("Instrument Type", ""),
+      "passive_reference_dye": parsed.header.get("Passive Reference", ""),
       "raw_rows": 0 if raw is None else len(raw),
       "raw_wells": raw_wells,
       "raw_cycles": raw_cycles,
       "raw_wells_with_inconsistent_cycle_sets": int(inconsistent_cycle_sets),
       "sample_setup_rows": 0 if sample_setup is None else len(sample_setup),
       "amplification_rows": 0 if amplification is None else len(amplification),
+      "amplification_measurement_columns": amplification_columns,
       "multicomponent_rows": 0 if multicomponent is None else len(multicomponent),
       "results_rows": 0 if results is None else len(results),
       "signal_compatibility_status": "not_established",
@@ -282,6 +289,7 @@ async def preview_quantstudio_export(
     instrument_model=parsed.header.get("Instrument Type", "unknown"),
     instrument_serial=parsed.header.get("Instrument Serial Number"),
     experiment_name=parsed.header.get("Experiment Name"),
+    passive_reference_dye=parsed.header.get("Passive Reference") or None,
     raw_rows=0 if raw is None else len(raw),
     raw_wells=raw_wells,
     raw_cycles=raw_cycles,
@@ -294,6 +302,7 @@ async def preview_quantstudio_export(
     amplification_rows=0 if amplification is None else len(amplification),
     amplification_wells=amplification_wells,
     amplification_targets=amplification_targets,
+    amplification_measurement_columns=amplification_columns,
     multicomponent_rows=0 if multicomponent is None else len(multicomponent),
     results_rows=0 if results is None else len(results),
     results_columns=[] if results is None else list(results.columns),

@@ -37,8 +37,13 @@ def map_quantstudio_raw_to_qpcr_model(
 
     If passive_reference_filter_set is supplied, reporter fluorescence is
     divided cycle-by-cycle by that explicitly selected passive-reference
-    channel (for example, FAM/ROX). No dye or filter-set inference, cycle
-    padding, truncation, or resampling is performed.
+    channel (for example, FAM/ROX). This is only a candidate transformation:
+    the vendor export separately provides Amplification Data Rn, which the
+    official QuantStudio guide defines as normalized to the passive reference.
+    Raw Data itself is unnormalized. Do not assume this division reproduces
+    vendor Rn or model-training signals without a documented comparison.
+    No dye or filter-set inference, cycle padding, truncation, or resampling
+    is performed.
 
     Callers must provide an independent compatibility review reference.
     This mapper does not itself establish that the resulting signal matches
