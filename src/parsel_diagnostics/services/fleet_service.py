@@ -156,6 +156,8 @@ class FleetService:
     device = self.db.query(EdgeDevice).filter(EdgeDevice.device_id == device_id).first()
     if not device:
       raise FleetError(f"Device not found: {device_id}")
+    if device.status == "quarantined":
+      raise FleetError("Quarantined device cannot receive model manifests")
 
     q = (
       self.db.query(FleetModelRelease)
@@ -192,6 +194,8 @@ class FleetService:
     device = self.db.query(EdgeDevice).filter(EdgeDevice.device_id == body.device_id).first()
     if not device:
       raise FleetError("Device not found")
+    if device.status == "quarantined":
+      raise FleetError("Quarantined device cannot acknowledge model updates")
     published_release = (
       self.db.query(FleetModelRelease)
       .filter(

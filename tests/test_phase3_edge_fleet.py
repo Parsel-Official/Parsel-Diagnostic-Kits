@@ -421,3 +421,41 @@ def test_fleet_ack_requires_a_published_release_for_the_device_tenant(db_session
   ))
   assert updated.model_version == "v1"
   assert updated.onnx_checksum == "b" * 64
+
+
+def test_quarantined_fleet_device_cannot_receive_or_ack_model(db_session):
+  from parsel_diagnostics.models.fleet import EdgeDevice, FleetModelRelease
+  from parsel_diagnostics.schemas import DeviceModelAck
+  from parsel_diagnostics.services.fleet_service import FleetError
+
+  tenants = TenantService(db_session)
+  tenants.create_tenant(TenantCreate(tenant_id="TENANT-Q", name="Tenant Q"))
+  tenants.create_center(CenterCreate(center_id="CENTER-Q", tenant_id="TENANT-Q", name="Center Q"))
+  db_session.add(EdgeDevice(
+    device_id="DEVICE-QUARANTINED",
+    tenant_id="TENANT-Q",
+    center_id="CENTER-Q",
+    status="quarantined",
+  ))
+  db_session.add(FleetModelRelease(
+    release_id="REL-TENANT-Q",
+    model_version="v1",
+    onnx_path="bundles/tenant-q.onnx",
+    checksum_sha256="d" * 64,
+    locked=True,
+    status="published",
+    target_tenant_id="TENANT-Q",
+    rollout_pct=100,
+  ))
+  db_session.commit()
+  service = FleetService(db_session)
+
+  with pytest.raises(FleetError, match="Quarantined"):
+    service.get_manifest_for_device("DEVICE-QUARANTINED")
+
+  with pytest.raises(FleetError, match="Quarantined"):
+    service.ack_model_update(DeviceModelAck(
+      device_id="DEVICE-QUARANTINED",
+      model_version="v1",
+      checksum_sha256="d" * 64,
+    ))
