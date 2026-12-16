@@ -65,6 +65,8 @@ def test_qpcr_curve_predictor_returns_amplification_and_ct_not_disease(tmp_path,
   assert result.loc[0, "predicted_ct"] == 23.4
   assert np.isnan(result.loc[1, "predicted_ct"])
   assert result.loc[0, "intended_use"] == "research_only_qpcr_amplification_curve_analysis"
+  assert result.loc[0, "ct_estimate_status"] == "exploratory_not_validated"
+  assert not bool(result.loc[0, "ct_use_permitted"])
   assert result.loc[0, "classifier_sha256"] == predictor.classifier_sha256
   assert result.loc[0, "classifier_threshold"] == 0.5
 

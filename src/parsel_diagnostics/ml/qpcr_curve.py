@@ -150,5 +150,7 @@ class QPCRCurvePredictor:
     result["classifier_sha256"] = self.classifier_sha256
     result["ct_regressor_sha256"] = self.ct_regressor_sha256
     result["classifier_threshold"] = self.threshold
+    result["ct_estimate_status"] = "exploratory_not_validated"
+    result["ct_use_permitted"] = False
     result["intended_use"] = "research_only_qpcr_amplification_curve_analysis"
     return result
