@@ -291,3 +291,43 @@ def test_tenant_scoped_sample_cannot_attach_unscoped_batch():
       tenant_id="tenant-a",
     )
   db.close()
+
+
+def test_calibration_read_is_scoped_to_authenticated_tenant_and_center():
+  import uuid
+
+  import pytest
+  from fastapi import HTTPException
+
+  from parsel_diagnostics.api.deps import CurrentUser
+  from parsel_diagnostics.api.routes.calibration import get_calibration
+
+  db = _session()
+  db.add_all([
+    Tenant(tenant_id="tenant-a", name="Tenant A"),
+    Tenant(tenant_id="tenant-b", name="Tenant B"),
+    Center(center_id="center-a1", tenant_id="tenant-a", name="Center A1"),
+    Center(center_id="center-a2", tenant_id="tenant-a", name="Center A2"),
+    KitCalibration(lot_number="LOT-A1", tenant_id="tenant-a", center_id="center-a1", kit_type="qpcr"),
+    KitCalibration(lot_number="LOT-A2", tenant_id="tenant-a", center_id="center-a2", kit_type="qpcr"),
+    KitCalibration(lot_number="LOT-B1", tenant_id="tenant-b", kit_type="qpcr"),
+  ])
+  db.commit()
+  center_operator = CurrentUser(
+    id=uuid.uuid4(),
+    email="center-operator@example.test",
+    role="admin",
+    full_name="Center Operator",
+    tenant_id="tenant-a",
+    center_id="center-a1",
+  )
+
+  assert get_calibration("LOT-A1", db, center_operator).lot_number == "LOT-A1"
+  with pytest.raises(HTTPException) as other_center:
+    get_calibration("LOT-A2", db, center_operator)
+  with pytest.raises(HTTPException) as other_tenant:
+    get_calibration("LOT-B1", db, center_operator)
+
+  assert other_center.value.status_code == 404
+  assert other_tenant.value.status_code == 404
+  db.close()
