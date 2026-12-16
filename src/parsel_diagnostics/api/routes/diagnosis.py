@@ -18,6 +18,7 @@ from parsel_diagnostics.schemas import (
   ReportApprovalResponse,
 )
 from parsel_diagnostics.services.batch_service import BatchValidationError
+from parsel_diagnostics.ml.classifier import ModelUnavailableError
 from parsel_diagnostics.services.diagnosis_service import DiagnosisService
 from parsel_diagnostics.services.sample_service import SampleService
 
@@ -45,6 +46,8 @@ def analyze_sample(
       actor_email=user.email,
       actor_role=user.role,
     )
+  except ModelUnavailableError as exc:
+    raise HTTPException(status_code=503, detail=str(exc)) from exc
   except BatchValidationError as exc:
     raise HTTPException(status_code=409, detail=exc.message) from exc
 
@@ -131,6 +134,8 @@ def analyze_batch(
   _ = user
   try:
     return DiagnosisService(db).analyze_batch(request.sample_ids)
+  except ModelUnavailableError as exc:
+    raise HTTPException(status_code=503, detail=str(exc)) from exc
   except BatchValidationError as exc:
     raise HTTPException(status_code=409, detail=exc.message) from exc
 

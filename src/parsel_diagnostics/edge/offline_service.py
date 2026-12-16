@@ -8,7 +8,11 @@ from parsel_diagnostics.core.config import Settings, get_settings
 from parsel_diagnostics.edge.bundle import BundleError, load_and_verify_locked_model
 from parsel_diagnostics.edge.offline_store import OfflineStore
 from parsel_diagnostics.kits.registry import get_kit_adapter
-from parsel_diagnostics.ml.classifier import DiagnosticPredictor
+from parsel_diagnostics.ml.classifier import (
+  DiagnosticPredictor,
+  FeatureMismatchError,
+  ModelUnavailableError,
+)
 from parsel_diagnostics.ml.onnx_export import EdgeOnnxPredictor
 from parsel_diagnostics.pipeline.report import build_diagnosis_report, sample_to_raw_data
 from parsel_diagnostics.schemas import DiagnosisReport, SampleInput
@@ -31,24 +35,29 @@ class OfflineDiagnosisService:
     self.last_latency_ms: float | None = None
 
   def _get_onnx(self) -> EdgeOnnxPredictor | None:
+    if self.settings.inference_backend != "onnx":
+      return None
     if self._onnx is not None:
       return self._onnx
     onnx_path = Path(self.settings.onnx_model_path)
-    if not onnx_path.exists():
+    if not onnx_path.is_file():
+      if self.settings.app_env != "development" or self.settings.edge_require_locked_model:
+        raise BundleError(f"Configured ONNX model is unavailable: {onnx_path}")
       return None
     try:
       self._bundle_meta = load_and_verify_locked_model(onnx_path, settings=self.settings)
       self._onnx = EdgeOnnxPredictor(onnx_path, settings=self.settings)
-      # warm-up for weak CPU
       if self.settings.edge_warmup_iterations > 0 and self._onnx.feature_columns:
         warm = {c: 0.5 for c in self._onnx.feature_columns}
         for _ in range(self.settings.edge_warmup_iterations):
           self._onnx.predict(warm)
       return self._onnx
-    except ImportError:
+    except ImportError as exc:
+      if self.settings.app_env != "development" or self.settings.edge_require_locked_model:
+        raise BundleError("ONNX Runtime is required but unavailable") from exc
       return None
     except BundleError:
-      if self.settings.edge_require_locked_model:
+      if self.settings.app_env != "development" or self.settings.edge_require_locked_model:
         raise
       return None
 
@@ -69,7 +78,10 @@ class OfflineDiagnosisService:
 
     if not qc.is_reliable:
       report = build_diagnosis_report(
-        sample=sample, result="inconclusive", confidence=0.0, qc=qc,
+        sample=sample,
+        result="inconclusive",
+        confidence=0.0,
+        qc=qc,
       )
       self.store.save_diagnosis(report)
       return report
@@ -79,18 +91,18 @@ class OfflineDiagnosisService:
     if onnx and self.settings.inference_backend == "onnx":
       result, confidence, version, latency_ms = onnx.predict(features)
       self.last_latency_ms = latency_ms
-      if (
-        self.settings.edge_enforce_latency_sla
-        and latency_ms > self.settings.edge_latency_sla_ms
-      ):
+      if self.settings.edge_enforce_latency_sla and latency_ms > self.settings.edge_latency_sla_ms:
         # still return result but flag via QC-like recommendation path
         pass
     else:
       try:
         result, confidence, version = self._sklearn.predict(features, sample.sample_id)
-      except FileNotFoundError:
+      except (FileNotFoundError, FeatureMismatchError, ModelUnavailableError) as exc:
+        if self.settings.app_env != "development":
+          raise ModelUnavailableError(
+            "Offline diagnostic inference is unavailable without a trusted model artifact"
+          ) from exc
         result, confidence, version = self._sklearn.predict_rule_based(features)
-
     report = build_diagnosis_report(
       sample=sample,
       result=result,

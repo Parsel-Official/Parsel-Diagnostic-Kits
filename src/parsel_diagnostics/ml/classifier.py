@@ -13,8 +13,12 @@ from parsel_diagnostics.core.config import Settings, get_settings
 from parsel_diagnostics.ml.evaluation import evaluate_model
 from parsel_diagnostics.ml.explainability import explain_prediction
 from parsel_diagnostics.ml.features import build_model, prepare_features
-from parsel_diagnostics.ml.registry import ModelRegistry, RegistryError, dataset_hash
+from parsel_diagnostics.ml.registry import ModelRegistry, RegistryError, dataset_hash, file_sha256
 from parsel_diagnostics.schemas import ModelExplanation, TrainingMetrics
+
+
+class ModelUnavailableError(RuntimeError):
+  """Raised when a trusted diagnostic model artifact is unavailable."""
 
 
 def train_classifier(
@@ -142,15 +146,53 @@ class DiagnosticPredictor:
 
   def _load(self, version: str | None = None) -> dict:
     version = version or self.registry.production_version
+    info = self.registry.versions.get(version)
+    if self.settings.app_env != "development":
+      if info is None:
+        raise ModelUnavailableError("No diagnostic model version is registered for production")
+      if version == self.registry.production_version:
+        if info.status not in {"production", "locked"}:
+          raise ModelUnavailableError(
+            "The configured diagnostic model is not in a production state"
+          )
+        if self.registry.production_locked and not info.locked:
+          raise ModelUnavailableError("The production model registry lock is inconsistent")
+      elif info.status != "validated":
+        raise ModelUnavailableError(
+          "A non-production model must be independently validated before routing"
+        )
+      if not info.validation_protocol_id or not info.file_checksum:
+        raise ModelUnavailableError(
+          "The diagnostic model lacks validation-protocol or checksum evidence"
+        )
+
+    model_file = self.registry.model_file(version, self.settings)
+    model_root = Path(self.settings.model_path).resolve()
+    model_path = (model_root / model_file).resolve()
+    if not model_path.is_relative_to(model_root):
+      raise ModelUnavailableError(
+        "The registered model path escapes the configured model directory"
+      )
+    if not model_path.is_file():
+      if self.settings.app_env != "development":
+        raise ModelUnavailableError(
+          f"Registered diagnostic model artifact is missing: {model_file}"
+        )
+      raise FileNotFoundError(f"Model not found: {model_path}")
+    if self.settings.app_env != "development":
+      actual_checksum = file_sha256(model_path)
+      if actual_checksum != info.file_checksum:
+        raise ModelUnavailableError(
+          "The diagnostic model artifact checksum does not match the registry"
+        )
+
     if version not in self._artifacts:
-      model_file = self.registry.model_file(version, self.settings)
-      model_path = Path(self.settings.model_path) / model_file
-      if not model_path.exists():
-        raise FileNotFoundError(f"Model not found: {model_path}")
       self._artifacts[version] = joblib.load(model_path)
     return self._artifacts[version]
 
-  def predict(self, features: dict[str, float], sample_id: str | None = None) -> tuple[str, float, str]:
+  def predict(
+    self, features: dict[str, float], sample_id: str | None = None
+  ) -> tuple[str, float, str]:
     version = self._resolve_version(sample_id)
     artifact = self._load(version)
     model = artifact["model"]

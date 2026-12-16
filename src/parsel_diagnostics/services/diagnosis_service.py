@@ -9,7 +9,11 @@ from sqlalchemy.orm import Session
 
 from parsel_diagnostics.core.config import get_settings
 from parsel_diagnostics.core.storage import StorageService, get_storage
-from parsel_diagnostics.ml.classifier import DiagnosticPredictor, FeatureMismatchError
+from parsel_diagnostics.ml.classifier import (
+  DiagnosticPredictor,
+  FeatureMismatchError,
+  ModelUnavailableError,
+)
 from parsel_diagnostics.models.sample import BatchJob, Diagnosis, DiagnosisJob
 from parsel_diagnostics.pipeline.runner import process_sample, report_to_json
 from parsel_diagnostics.reports.pdf import generate_report_pdf
@@ -67,8 +71,14 @@ class DiagnosisService:
     def predict_fn(features):
       try:
         return predictor.predict(features, sample_id=sample.sample_id)
-      except (FileNotFoundError, FeatureMismatchError) as exc:
-        logger.warning("model_unavailable_using_rule_based", sample_id=sample.sample_id, error=str(exc))
+      except (FileNotFoundError, FeatureMismatchError, ModelUnavailableError) as exc:
+        if get_settings().app_env != "development":
+          raise ModelUnavailableError(
+            "Diagnostic inference is unavailable because no trusted model artifact can be loaded"
+          ) from exc
+        logger.warning(
+          "model_unavailable_using_rule_based", sample_id=sample.sample_id, error=str(exc)
+        )
         return predictor.predict_rule_based(features)
 
     def explain_fn(features):
@@ -224,9 +234,7 @@ class DiagnosisService:
     existing = None
     if client_report_id:
       existing = (
-        self.db.query(Diagnosis)
-        .filter(Diagnosis.client_report_id == client_report_id)
-        .first()
+        self.db.query(Diagnosis).filter(Diagnosis.client_report_id == client_report_id).first()
       )
 
     resolution = "accepted"
@@ -245,12 +253,22 @@ class DiagnosisService:
         self.db.commit()
         self._log_conflict(client_report_id, report, device_id, center_id, resolution)
         report.report_id = existing.id
-        return {"report": report, "resolution": resolution, "conflict": True, "report_id": existing.id}
+        return {
+          "report": report,
+          "resolution": resolution,
+          "conflict": True,
+          "report_id": existing.id,
+        }
 
       resolution = "server_wins" if conflict_policy == "server_wins" else "rejected_duplicate"
       self._log_conflict(client_report_id, report, device_id, center_id, resolution)
       report.report_id = existing.id
-      return {"report": report, "resolution": resolution, "conflict": True, "report_id": existing.id}
+      return {
+        "report": report,
+        "resolution": resolution,
+        "conflict": True,
+        "report_id": existing.id,
+      }
 
     diagnosis = Diagnosis(
       sample_id=report.sample_id,
@@ -366,12 +384,7 @@ class DiagnosisService:
     )
 
   def list_jobs(self, limit: int = 50) -> list[DiagnosisJobResponse]:
-    rows = (
-      self.db.query(DiagnosisJob)
-      .order_by(DiagnosisJob.created_at.desc())
-      .limit(limit)
-      .all()
-    )
+    rows = self.db.query(DiagnosisJob).order_by(DiagnosisJob.created_at.desc()).limit(limit).all()
     results = []
     for job in rows:
       report = None
@@ -404,18 +417,20 @@ class DiagnosisService:
       if r.report_json:
         reports.append(DiagnosisReport.model_validate(json.loads(r.report_json)))
       else:
-        reports.append(DiagnosisReport(
-          report_id=r.id,
-          sample_id=r.sample_id,
-          kit_type=r.kit_type,
-          result=r.result,  # type: ignore[arg-type]
-          confidence=r.confidence,
-          qc_passed=r.qc_passed,
-          recommendation=r.recommendation,  # type: ignore[arg-type]
-          clinical_metrics=ClinicalMetricsSchema(),
-          model_version=r.model_version,
-          created_at=r.created_at,
-        ))
+        reports.append(
+          DiagnosisReport(
+            report_id=r.id,
+            sample_id=r.sample_id,
+            kit_type=r.kit_type,
+            result=r.result,  # type: ignore[arg-type]
+            confidence=r.confidence,
+            qc_passed=r.qc_passed,
+            recommendation=r.recommendation,  # type: ignore[arg-type]
+            clinical_metrics=ClinicalMetricsSchema(),
+            model_version=r.model_version,
+            created_at=r.created_at,
+          )
+        )
     return reports
 
   def get_pdf_bytes(self, sample_id: str, report_id: int) -> bytes | None:
@@ -430,6 +445,7 @@ class DiagnosisService:
       key = record.pdf_path.split("/", 3)[-1]
       return self.storage.download_bytes(key)
     from pathlib import Path
+
     return Path(record.pdf_path).read_bytes()
 
   def analyze_batch(self, sample_ids: list[str]) -> BatchJobResponse:

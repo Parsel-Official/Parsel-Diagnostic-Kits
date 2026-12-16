@@ -59,8 +59,15 @@ uvicorn parsel_diagnostics.api.main:app --reload
 | GET | `/api/v1/diagnosis/jobs/{job_id}` | Job status, progress and result |
 | POST | `/api/v1/diagnosis/sync` | Receive a report from an offline device |
 | POST | `/api/v1/diagnosis/batch` | Batch processing of samples |
+| POST | `/api/v1/research-models/qpcr-curve` | Research-only qPCR amplification-curve inference; CSV source archived and audited |
+| POST | `/api/v1/research-models/hiv-dilution` | Research-only HIV standard-dilution inference; CSV source archived and audited |
 | GET | `/api/v1/diagnosis/reports/{sample_id}/{report_id}/pdf` | Download the report PDF |
 
+### Model artifact and research inference controls
+
+The general /api/v1/diagnosis/analyze workflow requires a registered model artifact in non-development environments. The registry entry must include an accepted production/locked state (or validated state for a routed challenger), a validation-protocol identifier and a matching file checksum. Missing or invalid model artifacts return HTTP 503; rule-based fallback is development-only. The public qPCR-amp-call truth label denotes amplification status and is not used as a disease reference label.
+
+The two /api/v1/research-models/* endpoints are separate research-only workflows. They require ML_MANAGE, enforce upload limits, archive exact CSV bytes under content-addressed MinIO keys and record the URI, SHA-256, model checksum and preprocessing version in the audit trail. If source archival is unavailable, they return HTTP 503 rather than returning an unarchived result.
 ### Edge / Offline-First
 
 | Method | Endpoint | Description |
