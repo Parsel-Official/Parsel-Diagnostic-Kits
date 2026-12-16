@@ -84,3 +84,12 @@ The published qPCR-amp-call method describes FAM/VIC standardization against ROX
 |---|---|---|---|
 | Figshare 10.6084/m9.figshare.30833918.v1, QuantStudio 7 Pro EDS | 40-cycle FAM/ROX cross-platform signal benchmark; source file SHA-256 e4e2081534994f39ae3342b4918472829660233bdfeb22e36326e6dd34ba177f | Vendor AmpStatus/Cq from same run | FAM/ROX numerically matches vendor Rn; not QS5 and not an orthogonal reference method. Source CC-BY-4.0; source file not copied into this repository. |
 | PCRedux RAS002/RAS003 | 384 40-cycle curves; unanimous three-rater labels | Three human raters | No instrument, reporter dye, passive reference, or Ct metadata; not suitable for formal model performance claims. Files not copied into repository. |
+
+### Raw amplification-to-reference mapping verification (2026-12-16)
+
+- amplificationDataRaw.csv: 128,150 rows, 2,563 unique (serial, run) reactions, 50 cycles per reaction, cycles 1–50, with HIV and internal-control channels.
+- viralLoads.csv: 2,544 unique (serial, run) reference rows. All 2,544 keys map one-to-one to complete raw curves; 19 raw curves have no corresponding reference row.
+- All 480 type=std dilution rows map to complete raw curves.
+- Duplicate (serial, run, cycle) rows and non-numeric channel values are rejected by the integrity test.
+- Test: tests/test_real_model_runtime_smoke.py::test_public_artus_hiv_raw_curves_map_one_to_one_to_reference_runs.
+- This verifies dataset integrity and linkage only. It does not establish a raw-signal feature extractor, assay performance, independent clinical validation, or patient-sample model readiness.

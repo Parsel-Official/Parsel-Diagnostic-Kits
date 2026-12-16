@@ -1,17 +1,19 @@
 """Real-artifact smoke tests using committed public research inputs.
 
-These tests validate packaging/runtime/API wiring only. They are not clinical,
-diagnostic, analytical-performance, or laboratory validation.
+These tests validate data integrity and software wiring only. They are not
+clinical, diagnostic, analytical-performance, or laboratory validation.
 """
 
 from __future__ import annotations
 
+import json
 import uuid
 import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 
 import pandas as pd
+import pytest
 from fastapi.testclient import TestClient
 
 from parsel_diagnostics.api.deps import CurrentUser, get_current_user
@@ -22,6 +24,20 @@ from parsel_diagnostics.core.database import get_db
 
 ROOT = Path(__file__).resolve().parents[1]
 MODEL_ROOT = ROOT / "data" / "models"
+
+
+def _require_local_model(module: str) -> None:
+  manifest_path = MODEL_ROOT / module / "manifest.json"
+  if not manifest_path.is_file():
+    pytest.skip(f"Local {module} runtime artifact is not distributed in source control")
+  manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+  model_files = (
+    [manifest["model_file"]]
+    if "model_file" in manifest
+    else [item["file"] for item in manifest.get("model_artifacts", {}).values()]
+  )
+  if not model_files or not all((manifest_path.parent / name).is_file() for name in model_files):
+    pytest.skip(f"Local {module} model binary is unavailable")
 
 
 class _StorageRecorder:
@@ -78,11 +94,52 @@ def _real_model_client(monkeypatch):
   return TestClient(app)
 
 
+def test_public_artus_hiv_raw_curves_map_one_to_one_to_reference_runs():
+  archive_path = ROOT / "data" / "real" / "dataverse_files.zip"
+  with zipfile.ZipFile(archive_path) as archive:
+    raw = pd.read_csv(archive.open("amplificationDataRaw.csv"), sep="\t")
+    reference = pd.read_csv(archive.open("viralLoads.csv"), sep="\t")
+
+  key = ["serial", "run"]
+  assert raw.shape == (128150, 5)
+  assert reference.shape == (2544, 13)
+  assert not reference.duplicated(key).any()
+  assert not raw.duplicated(key + ["cycle"]).any()
+  assert raw[["HIV", "IC"]].apply(pd.to_numeric, errors="coerce").notna().all().all()
+
+  curve_summary = raw.groupby(key).agg(
+    raw_rows=("cycle", "size"),
+    cycle_count=("cycle", "nunique"),
+    first_cycle=("cycle", "min"),
+    last_cycle=("cycle", "max"),
+  )
+  assert len(curve_summary) == 2563
+  assert curve_summary["raw_rows"].eq(50).all()
+  assert curve_summary["cycle_count"].eq(50).all()
+  assert curve_summary["first_cycle"].eq(1).all()
+  assert curve_summary["last_cycle"].eq(50).all()
+
+  joined = reference[key].merge(
+    curve_summary.reset_index(),
+    on=key,
+    how="left",
+    validate="one_to_one",
+    indicator=True,
+  )
+  assert joined["_merge"].eq("both").all()
+  assert len(joined) == 2544
+  assert int(reference["type"].eq("std").sum()) == 480
+  assert int(curve_summary.index.difference(pd.MultiIndex.from_frame(reference[key])).size) == 19
+
+
 def test_committed_public_qpcr_data_runs_through_real_model_and_http_api(
   monkeypatch,
 ):
-  source_path = ROOT / "data" / "real" / "qpcr_amp_call" / "niger_final.csv"
-  source = pd.read_csv(source_path, nrows=20)
+  _require_local_model("qpcr_curve")
+  archive_path = ROOT / "data" / "real" / "qPCR-amp-call-v1.0.0.zip"
+  with zipfile.ZipFile(archive_path) as archive:
+    member = next(name for name in archive.namelist() if name.endswith("/niger_final.csv"))
+    source = pd.read_csv(archive.open(member), nrows=20)
   source = source.rename(
     columns={
       "Target Name": "card",
@@ -116,6 +173,7 @@ def test_committed_public_qpcr_data_runs_through_real_model_and_http_api(
 def test_real_public_hiv_standard_dilutions_run_through_model_and_http_api(
   monkeypatch,
 ):
+  _require_local_model("hiv_standard")
   archive_path = ROOT / "data" / "real" / "dataverse_files.zip"
   with zipfile.ZipFile(archive_path) as archive:
     source = pd.read_csv(archive.open("viralLoads.csv"), sep="\t")
