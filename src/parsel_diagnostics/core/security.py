@@ -2,7 +2,7 @@
 
 from datetime import datetime, timedelta, timezone
 
-from jose import JWTError, jwt
+import jwt
 from passlib.context import CryptContext
 
 from parsel_diagnostics.core.config import get_settings
@@ -48,5 +48,5 @@ def verify_access_token(token: str) -> dict:
   settings = get_settings()
   try:
     return jwt.decode(token, settings.secret_key, algorithms=[ALGORITHM])
-  except JWTError as exc:
+  except jwt.PyJWTError as exc:
     raise TokenDecodeError("Invalid or expired token") from exc

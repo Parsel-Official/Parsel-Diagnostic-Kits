@@ -66,6 +66,13 @@ jobs:
       - name: Build and start the complete stack
         run: docker compose up -d --build
 
+      - name: Verify latest Alembic migration rollback and forward upgrade
+        run: |
+          docker compose stop api worker
+          docker compose run --rm --no-deps migrate alembic downgrade -1
+          docker compose run --rm --no-deps migrate alembic upgrade head
+          docker compose start api worker
+
       - name: Verify PostgreSQL backup and restore round-trip
         run: bash scripts/verify_postgres_backup_restore.sh
 

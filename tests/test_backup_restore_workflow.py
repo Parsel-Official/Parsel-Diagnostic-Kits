@@ -31,3 +31,15 @@ def test_infrastructure_ci_performs_a_real_postgres_restore_drill():
   assert "alembic_version" in script
   assert "SOURCE_TABLES" in script and "RESTORE_TABLES" in script
   assert "bash scripts/verify_postgres_backup_restore.sh" in workflow
+  assert "alembic downgrade -1" in workflow
+  assert "alembic upgrade head" in workflow
+
+
+def test_ci_generates_dependency_audit_and_spdx_sbom():
+  workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+  assert "pip-audit --strict" in workflow
+  assert "pip freeze --exclude-editable" in workflow
+  assert "--no-deps --requirement reports/audit-requirements.txt" in workflow
+  assert "anchore/sbom-action@v0" in workflow
+  assert "parsel-diagnostics.spdx.json" in workflow
+  assert "needs: [lint, test, security-supply-chain]" in workflow
