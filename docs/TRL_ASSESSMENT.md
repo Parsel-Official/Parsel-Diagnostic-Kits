@@ -121,3 +121,16 @@ The independent-review packet was rewritten and the module-separation matrix now
 Full software/security/infrastructure evidence and the remaining external gates: docs/evidence/software_security_and_infrastructure_readiness_2026-12-16_FA.md.
 
 **TRL decision remains 4.** Software/CI/infrastructure gates are substantially closed, but real target-device data, an independent reference method, execution in the relevant laboratory environment, final Intended Use/acceptance approval, independent review, and resolution of the Ct-estimation limitation remain open.
+
+
+## Dated update — 2026-12-16 final software/infrastructure CI checkpoint
+
+The subsequent checkpoint is commit `2d39010f3dbbfafa53f212d9580d32e591c0904d` on `development`. The standard GitHub Actions run `49779281858` completed successfully:
+
+- Unit tests: **258 passed, 4 skipped, 1 non-blocking Starlette/httpx deprecation warning**.
+- Lint, dependency vulnerability audit, SPDX SBOM generation, public qPCR archive audit, Docker image build, and non-root runtime-image/migration smoke test: passed.
+- Infrastructure Integration run `49779282019` completed successfully. PostgreSQL, Redis, MinIO Server, API and Celery worker reached healthy status; migration upgrade/rollback semantics and PostgreSQL backup/restore round-trip passed. The ephemeral stack and volumes were removed after the run.
+- Two local research-model HTTP smoke suites also passed against the packaged runtime artifacts: 20 public qPCR curves and 480 HIV standard-dilution rows; raw-input archival and audit-chain assertions passed. These are research software tests, not clinical-performance estimates.
+- The local handoff ZIP was verified against all **274** manifest entries; the ZIP sidecar SHA-256 matched. The bundle includes both research model directories and `.env.example`, excludes `.env`, and records this exact source commit.
+
+**Updated software/infrastructure decision:** the CI-hosted deployment-stack integration and current software quality gates are closed for this checkpoint. The four skipped tests are environment/model-artifact-dependent tests and are not counted as passing. The existing overall-product decision remains **TRL 4**: the main diagnostic model artifact is absent; Ct remains exploratory; exact target-instrument signal compatibility and independently reference-confirmed performance are not established; the intended-use/acceptance criteria and independent review are not approved. No software-only result is being used to claim TRL 5.
