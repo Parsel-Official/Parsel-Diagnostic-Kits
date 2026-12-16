@@ -130,3 +130,65 @@ def test_quantstudio_parser_calculates_hash_from_exact_original_bytes():
   parsed = parse_quantstudio_export(source)
 
   assert parsed.source_sha256 == hashlib.sha256(source).hexdigest()
+
+
+def _export_with_all_sections() -> str:
+  return (
+    "* Instrument Type = QuantStudio 5\n"
+    "Sample Setup Data\n"
+    "Well\tSample Name\tTarget Name\tTask\tReporter\n"
+    "1\tCONTROL-01\tTARGET-A\tUNKNOWN\tFAM\n"
+    "\n"
+    "Raw data\n"
+    "Well\tCycle\tFAM\tROX\n"
+    "1\t1\t100.0\t20.0\n"
+    "1\t2\t105.0\t20.5\n"
+    "\n"
+    "Amplification data\n"
+    "Well\tCycle\tTarget Name\tRn\tDelta Rn\n"
+    "1\t1\tTARGET-A\t0.12\t\n"
+    "1\t2\tTARGET-A\t0.18\t0.04\n"
+    "\n"
+    "Multicomponent Data\n"
+    "Well\tCycle\tComponent\tValue\n"
+    "1\t1\tFAM\t100.0\n"
+    "\n"
+    "Results Data\n"
+    "Well\tSample Name\tTarget Name\tCt\tAmp Status\n"
+    "1\tCONTROL-01\tTARGET-A\t35.2\tAMP\n"
+  )
+
+
+def test_quantstudio_parser_preserves_sample_setup_multicomponent_and_results_sections():
+  parsed = parse_quantstudio_export(_export_with_all_sections())
+
+  assert parsed.sample_setup_data is not None
+  assert parsed.sample_setup_data.loc[0, "Sample Name"] == "CONTROL-01"
+  assert parsed.sample_setup_data.loc[0, "Reporter"] == "FAM"
+  assert parsed.multicomponent_data is not None
+  assert parsed.multicomponent_data.loc[0, "Component"] == "FAM"
+  assert parsed.results_data is not None
+  assert parsed.results_data.loc[0, "Amp Status"] == "AMP"
+  assert parsed.results_data.loc[0, "Ct"] == "35.2"
+
+
+def test_quantstudio_parser_rejects_duplicate_sample_setup_sections():
+  content = _export_with_all_sections().replace(
+    "Sample Setup Data\n",
+    "Sample Setup Data\nWell\tSample Name\n1\tCONTROL-01\n\nSample Setup Data\n",
+    1,
+  )
+
+  with pytest.raises(ValueError, match="duplicate sample setup data"):
+    parse_quantstudio_export(content)
+
+
+def test_quantstudio_parser_rejects_malformed_generic_section_rows():
+  content = _export_with_all_sections().replace(
+    "1\tCONTROL-01\tTARGET-A\tUNKNOWN\tFAM\n",
+    "1\tCONTROL-01\tTARGET-A\tUNKNOWN\n",
+    1,
+  )
+
+  with pytest.raises(ValueError, match="(?i)sample setup data row has"):
+    parse_quantstudio_export(content)

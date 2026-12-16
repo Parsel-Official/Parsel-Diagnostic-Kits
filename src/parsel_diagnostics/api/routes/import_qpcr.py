@@ -15,7 +15,8 @@ from parsel_diagnostics.models.fleet import EdgeDevice
 from parsel_diagnostics.models.sample import KitCalibration
 from parsel_diagnostics.importers.qpcr_csv import parse_qpcr_csv, wells_summary
 from parsel_diagnostics.importers.qpcr_rdml import parse_qpcr_rdml
-from parsel_diagnostics.schemas import QpcrImportResponse
+from parsel_diagnostics.importers.quantstudio import parse_quantstudio_export
+from parsel_diagnostics.schemas import QpcrImportResponse, QuantStudioPreviewResponse
 from parsel_diagnostics.services.audit_trail import AuditTrailService
 from parsel_diagnostics.services.sample_service import SampleService
 
@@ -54,9 +55,15 @@ def validate_import_devices(db: Session, user: CurrentUser, device_ids: set[str]
 def archive_qpcr_source(content: bytes, fmt: str) -> str:
   """Retain the exact uploaded source bytes under a content-addressed object key."""
   digest = hashlib.sha256(content).hexdigest()
-  extension = "rdml" if fmt == "rdml" else "csv"
+  formats = {
+    "rdml": ("rdml", "application/xml"),
+    "csv": ("csv", "text/csv"),
+    "quantstudio": ("txt", "text/plain"),
+  }
+  if fmt not in formats:
+    raise ValueError("Unsupported qPCR source format")
+  extension, content_type = formats[fmt]
   object_key = f"qpcr-imports/{digest[:2]}/{digest}.{extension}"
-  content_type = "application/xml" if fmt == "rdml" else "text/csv"
   return StorageService().upload_bytes(content, object_key, content_type=content_type)
 
 
@@ -183,4 +190,111 @@ async def import_qpcr_file(
     summary=wells_summary(wells),
     samples=saved,
     wells=wells if not persist else [],
+  )
+
+@router.post("/quantstudio/preview", response_model=QuantStudioPreviewResponse)
+async def preview_quantstudio_export(
+  file: UploadFile = File(...),
+  db: Session = Depends(get_db),
+  user: CurrentUser = Depends(require_permission(Permission.SAMPLES_WRITE)),
+) -> QuantStudioPreviewResponse:
+  '''Parse and archive a QuantStudio export without creating samples or running inference.'''
+  content = await read_qpcr_upload(file, get_settings().qpcr_max_upload_bytes)
+  if not content:
+    raise HTTPException(status_code=400, detail="The file is empty")
+
+  try:
+    parsed = parse_quantstudio_export(content)
+  except ValueError as exc:
+    raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+  raw = parsed.raw_data
+  sample_setup = parsed.sample_setup_data
+  amplification = parsed.amplification_data
+  multicomponent = parsed.multicomponent_data
+  results = parsed.results_data
+
+  raw_wells = 0
+  raw_cycles = 0
+  raw_cycle_min = None
+  raw_cycle_max = None
+  inconsistent_cycle_sets = 0
+  raw_columns: list[str] = []
+  if raw is not None:
+    raw_wells = int(raw["Well"].nunique())
+    raw_cycles = int(raw["Cycle"].nunique())
+    raw_cycle_min = int(raw["Cycle"].min())
+    raw_cycle_max = int(raw["Cycle"].max())
+    raw_columns = [column for column in raw.columns if column not in {"Well", "Cycle"}]
+    expected_cycles = set(raw["Cycle"].astype(int).unique())
+    inconsistent_cycle_sets = sum(
+      set(group["Cycle"].astype(int).tolist()) != expected_cycles
+      for _, group in raw.groupby("Well", sort=False)
+    )
+
+  amplification_wells = 0
+  amplification_targets: list[str] = []
+  if amplification is not None:
+    amplification_wells = int(amplification["Well"].nunique())
+    amplification_targets = sorted(amplification["Target Name"].astype(str).unique().tolist())
+
+  try:
+    raw_file_uri = archive_qpcr_source(content, "quantstudio")
+  except (OSError, RuntimeError, ValueError) as exc:
+    raise HTTPException(
+      status_code=503,
+      detail="QuantStudio source archive is unavailable; the preview was not completed",
+    ) from exc
+
+  source_sha256 = parsed.source_sha256
+  AuditTrailService(db).log(
+    "qpcr.quantstudio_previewed",
+    actor_id=str(user.id),
+    actor_email=user.email,
+    actor_role=user.role,
+    resource_type="import_preview",
+    resource_id=source_sha256,
+    detail={
+      "format": "quantstudio_txt",
+      "filename": file.filename or "unnamed",
+      "file_size_bytes": len(content),
+      "file_sha256": source_sha256,
+      "raw_file_uri": raw_file_uri,
+      "application_version": __version__,
+      "parser": "quantstudio",
+      "parser_version": __version__,
+      "instrument_model": parsed.header.get("Instrument Type", ""),
+      "raw_rows": 0 if raw is None else len(raw),
+      "raw_wells": raw_wells,
+      "raw_cycles": raw_cycles,
+      "raw_wells_with_inconsistent_cycle_sets": int(inconsistent_cycle_sets),
+      "sample_setup_rows": 0 if sample_setup is None else len(sample_setup),
+      "amplification_rows": 0 if amplification is None else len(amplification),
+      "multicomponent_rows": 0 if multicomponent is None else len(multicomponent),
+      "results_rows": 0 if results is None else len(results),
+      "signal_compatibility_status": "not_established",
+      "diagnostic_use_permitted": False,
+    },
+  )
+
+  return QuantStudioPreviewResponse(
+    source_sha256=source_sha256,
+    instrument_model=parsed.header.get("Instrument Type", "unknown"),
+    instrument_serial=parsed.header.get("Instrument Serial Number"),
+    experiment_name=parsed.header.get("Experiment Name"),
+    raw_rows=0 if raw is None else len(raw),
+    raw_wells=raw_wells,
+    raw_cycles=raw_cycles,
+    raw_cycle_min=raw_cycle_min,
+    raw_cycle_max=raw_cycle_max,
+    raw_wells_with_inconsistent_cycle_sets=int(inconsistent_cycle_sets),
+    raw_measurement_columns=raw_columns,
+    sample_setup_rows=0 if sample_setup is None else len(sample_setup),
+    sample_setup_columns=[] if sample_setup is None else list(sample_setup.columns),
+    amplification_rows=0 if amplification is None else len(amplification),
+    amplification_wells=amplification_wells,
+    amplification_targets=amplification_targets,
+    multicomponent_rows=0 if multicomponent is None else len(multicomponent),
+    results_rows=0 if results is None else len(results),
+    results_columns=[] if results is None else list(results.columns),
   )

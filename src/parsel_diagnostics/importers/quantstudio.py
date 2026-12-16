@@ -32,6 +32,9 @@ class QuantStudioExport:
   raw_data: pd.DataFrame | None
   amplification_data: pd.DataFrame | None
   source_sha256: str
+  sample_setup_data: pd.DataFrame | None = None
+  multicomponent_data: pd.DataFrame | None = None
+  results_data: pd.DataFrame | None = None
 
 
 def _heading(line: str) -> str:
@@ -247,8 +250,11 @@ def parse_quantstudio_export(content: bytes | str) -> QuantStudioExport:
     if name:
       header[name] = value.strip()
 
+  sample_setup_data = _read_section(lines, "sample setup data")
   raw_data = _read_section(lines, "raw data")
   amplification_data = _read_section(lines, "amplification data")
+  multicomponent_data = _read_section(lines, "multicomponent data")
+  results_data = _read_section(lines, "results data")
   if raw_data is None and amplification_data is None:
     raise ValueError("No supported Raw data or Amplification data section was found")
 
@@ -257,4 +263,7 @@ def parse_quantstudio_export(content: bytes | str) -> QuantStudioExport:
     raw_data=_parse_raw_data(raw_data),
     amplification_data=_parse_amplification_data(amplification_data),
     source_sha256=source_sha256,
+    sample_setup_data=sample_setup_data,
+    multicomponent_data=multicomponent_data,
+    results_data=results_data,
   )

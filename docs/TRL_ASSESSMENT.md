@@ -147,3 +147,10 @@ A reproducible candidate feature reconstruction was evaluated on all 480 public 
 Although MR is reproduced closely, the FCNA discrepancy is material. The candidate does not reproduce the complete preprocessing chain and instrument-specific settings used to generate the published derived features; Cq is also not reconstructed. The original Shain et al. paper documents one Abbott m2000 implementation, but those settings cannot be assumed to be the exact settings used for the artus dataset. The implementation is deliberately isolated as an audit script and is **not** connected to the model or API. Do not use its outputs for inference.
 
 Reproduction and metrics: `scripts/audit_hiv_raw_curve_feature_reconstruction.py`, `docs/evidence/hiv_raw_curve_feature_reconstruction_2026-12-16.md`, and the matching JSON file. This audit confirms the raw-to-reference mapping but does not close raw-feature equivalence or change the overall TRL 4 decision.
+
+
+## Dated update — 2026-12-16 QuantStudio import-preview path
+
+The QuantStudio text parser now retains Sample Setup, Raw Data, Amplification Data, Multicomponent Data and Results sections. An authenticated `POST /api/v1/import/quantstudio/preview` endpoint archives the exact source bytes, writes a hash-chained audit event, and returns a metadata-only preview. It does not persist sample records, expose sample names/raw signal values, invoke the model mapper, or run inference. Its response hard-codes signal compatibility as not established and diagnostic use as prohibited.
+
+The parser and endpoint passed 16 focused synthetic-fixture tests and Ruff checks. This closes a software-side file-inspection gap only. No physical QuantStudio export was used, no model signal compatibility was approved, and overall product TRL remains 4.

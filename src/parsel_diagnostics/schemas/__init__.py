@@ -103,6 +103,31 @@ class QpcrImportResponse(BaseModel):
   wells: list[ImportedQpcrWell] = Field(default_factory=list)
 
 
+class QuantStudioPreviewResponse(BaseModel):
+  preview_only: Literal[True] = True
+  diagnostic_use_permitted: Literal[False] = False
+  signal_compatibility_status: Literal["not_established"] = "not_established"
+  source_sha256: str = Field(pattern=r"^[0-9a-fA-F]{64}$")
+  instrument_model: str
+  instrument_serial: str | None = None
+  experiment_name: str | None = None
+  raw_rows: int = Field(ge=0)
+  raw_wells: int = Field(ge=0)
+  raw_cycles: int = Field(ge=0)
+  raw_cycle_min: int | None = None
+  raw_cycle_max: int | None = None
+  raw_wells_with_inconsistent_cycle_sets: int = Field(ge=0)
+  raw_measurement_columns: list[str] = Field(default_factory=list)
+  sample_setup_rows: int = Field(ge=0)
+  sample_setup_columns: list[str] = Field(default_factory=list)
+  amplification_rows: int = Field(ge=0)
+  amplification_wells: int = Field(ge=0)
+  amplification_targets: list[str] = Field(default_factory=list)
+  multicomponent_rows: int = Field(ge=0)
+  results_rows: int = Field(ge=0)
+  results_columns: list[str] = Field(default_factory=list)
+
+
 class AssayBatchCreate(BaseModel):
   batch_id: str
   lot_number: str
