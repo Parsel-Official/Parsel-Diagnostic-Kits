@@ -383,6 +383,24 @@ def test_fleet_ack_requires_a_published_release_for_the_device_tenant(db_session
     ))
 
   db_session.add(FleetModelRelease(
+    release_id="REL-TENANT-A-ZERO",
+    model_version="v0",
+    onnx_path="bundles/tenant-a-v0.onnx",
+    checksum_sha256="c" * 64,
+    locked=True,
+    status="published",
+    target_tenant_id="TENANT-A",
+    rollout_pct=0,
+  ))
+  db_session.commit()
+  with pytest.raises(FleetError, match="rollout allocation"):
+    service.ack_model_update(DeviceModelAck(
+      device_id="DEVICE-A",
+      model_version="v0",
+      checksum_sha256="c" * 64,
+    ))
+
+  db_session.add(FleetModelRelease(
     release_id="REL-TENANT-A",
     model_version="v1",
     onnx_path="bundles/tenant-a.onnx",

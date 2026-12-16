@@ -168,7 +168,7 @@ class FleetService:
         continue
       # rollout sticky by device_id hash
       bucket = int(hashlib.md5(device_id.encode()).hexdigest(), 16) % 100
-      if bucket < int(cand.rollout_pct):
+      if bucket < float(cand.rollout_pct):
         release = cand
         break
     if not release:
@@ -207,6 +207,9 @@ class FleetService:
     )
     if not published_release:
       raise FleetError("Acknowledged model is not a published release for this device tenant")
+    rollout_bucket = int(hashlib.md5(device.device_id.encode()).hexdigest(), 16) % 100
+    if rollout_bucket >= float(published_release.rollout_pct):
+      raise FleetError("Acknowledged model is outside this device's rollout allocation")
     device.model_version = body.model_version
     device.onnx_checksum = body.checksum_sha256
     device.last_latency_p95_ms = body.latency_p95_ms
