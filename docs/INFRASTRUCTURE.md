@@ -65,7 +65,7 @@ uvicorn parsel_diagnostics.api.main:app --reload
 
 ### Model artifact and research inference controls
 
-The general /api/v1/diagnosis/analyze workflow requires a registered model artifact in non-development environments. The registry entry must include an accepted production/locked state (or validated state for a routed challenger), a validation-protocol identifier and a matching file checksum. Missing or invalid model artifacts return HTTP 503; rule-based fallback is development-only. The public qPCR-amp-call truth label denotes amplification status and is not used as a disease reference label.
+The general /api/v1/diagnosis/analyze workflow requires a registered model artifact in non-development environments. The registry entry must include an accepted production/locked state (or validated state for a routed challenger), a validation-protocol identifier and a matching file checksum. Missing or invalid model artifacts return HTTP 503; /health/ready also marks diagnostic_model unavailable and returns HTTP 503. Development readiness marks this component not_required. Rule-based fallback is development-only. The public qPCR-amp-call truth label denotes amplification status and is not used as a disease reference label.
 
 The two /api/v1/research-models/* endpoints are separate research-only workflows. They require ML_MANAGE, enforce upload limits, archive exact CSV bytes under content-addressed MinIO keys and record the URI, SHA-256, model checksum and preprocessing version in the audit trail. If source archival is unavailable, they return HTTP 503 rather than returning an unarchived result.
 ### Edge / Offline-First

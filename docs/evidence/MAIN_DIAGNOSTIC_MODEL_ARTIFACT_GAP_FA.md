@@ -35,3 +35,5 @@
 برای فعال‌شدن مدل اصلی در محیط غیرتوسعه، بسته مدل باید حداقل شامل فایل artifact، فهرست featureهای دقیق، نسخه مدل، checksum، شناسه نسخه و وضعیت ثبت‌شده در registry باشد. نسخه production باید با تغییر کنترل‌شده و شناسه پروتکل معتبر به وضعیت production/locked برسد.
 
 تا زمان وجود چنین artifactی، رفتار صحیح سامانه اعلام صریح unavailable است؛ نه تولید خروجی با مدل فرضی، داده مصنوعی یا آستانه rule-based.
+
+- Endpoint readiness now exposes a separate diagnostic_model component. In non-development environments, /health/ready returns HTTP 503 when the main artifact cannot be loaded; development reports this component as not_required.
