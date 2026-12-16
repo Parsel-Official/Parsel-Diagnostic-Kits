@@ -11,6 +11,17 @@ services:
     command: alembic upgrade head
     restart: "no"
 
+  data-permissions:
+    image: alpine:3.20
+    user: "0:0"
+    command:
+      - sh
+      - -c
+      - "mkdir -p /data/models /data/processed /data/edge_bundles /data/uploads && chown -R 10001:10001 /data"
+    volumes:
+      - ./data:/data
+    restart: "no"
+
   minio-ready:
     image: python:3.12-alpine
     depends_on:
@@ -43,6 +54,8 @@ services:
       S3_SECRET_KEY: ${S3_SECRET_KEY:-barekatsecret}
     depends_on:
       migrate:
+        condition: service_completed_successfully
+      data-permissions:
         condition: service_completed_successfully
       postgres:
         condition: service_healthy
@@ -82,6 +95,8 @@ services:
       S3_SECRET_KEY: ${S3_SECRET_KEY:-barekatsecret}
     depends_on:
       migrate:
+        condition: service_completed_successfully
+      data-permissions:
         condition: service_completed_successfully
       postgres:
         condition: service_healthy

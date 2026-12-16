@@ -114,6 +114,7 @@ pip install -e ".[edge]"
 - Non-development login attempts are throttled through Redis: five failed attempts per email or source IP in a 15-minute window. If Redis is unavailable, authentication fails closed with HTTP 503 rather than bypassing the limit.
 - New user passwords must be 12–128 characters and contain at least three of lowercase, uppercase, digits, and non-alphanumeric characters. Existing accounts are not automatically forced through a password reset by this change; account rotation remains a go-live task.
 - Outside development, PostgreSQL must use sslmode=require/verify-ca/verify-full, Redis connections must use rediss://, and S3 plus offline-sync endpoints must use HTTPS. Configuration validation rejects plaintext transports.
+- The application image runs as UID/GID 10001 rather than root. Compose uses a short-lived root init service only to prepare ownership on the shared data bind mount before the API and worker start.
 
 ## Phase 4 — Advanced Decision Support (Legacy Prototype / Not Clinically Validated)
 
