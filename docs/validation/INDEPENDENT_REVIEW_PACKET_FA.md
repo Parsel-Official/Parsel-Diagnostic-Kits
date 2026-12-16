@@ -35,8 +35,9 @@
 7. `docs/evidence/pcrredux_human_consensus_stress_test_2026-12-15_FA.md`
 8. `docs/evidence/trl5_software_relevant_environment_execution_2026-12-15_FA.md`
 9. `docs/validation/RELEVANT_LAB_VALIDATION_PROTOCOL_FA.md`
-10. `docs/evidence/TRL5_FINAL_GAP_ASSESSMENT_FA.md`
-11. گزارش‌های CI و یکپارچه‌سازی GitHub Actions مربوط به commitهای ثبت‌شده در شاخه development.
+10. `docs/validation/HIV_DILUTION_VALIDATION_PROTOCOL_FA.md`
+11. `docs/evidence/TRL5_FINAL_GAP_ASSESSMENT_FA.md`
+12. گزارش‌های CI و یکپارچه‌سازی GitHub Actions مربوط به commitهای ثبت‌شده در شاخه development.
 
 فایل QS5 عمومی، یک example fixture نرم‌افزاری است و نباید به‌عنوان اجرای فیزیکی دستگاه معرفی شود. داده QS7 Pro نیز از دستگاه هدف موقت QS5 متفاوت است و خروجی vendor آن روش مرجع مستقل محسوب نمی‌شود.
 
