@@ -70,6 +70,11 @@ async def get_current_user(
   user = db.query(User).filter(User.id == str(user_id), User.is_active.is_(True)).first()
   if not user:
     raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
+  if user.password_reset_required:
+    raise HTTPException(
+      status_code=status.HTTP_403_FORBIDDEN,
+      detail="Password reset required before accessing protected resources",
+    )
 
   if settings.app_env != "development" and not user.is_platform_admin and not user.tenant_id:
     raise HTTPException(

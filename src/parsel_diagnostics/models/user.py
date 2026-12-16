@@ -20,6 +20,9 @@ class User(Base):
   tenant_id: Mapped[str | None] = mapped_column(ForeignKey("tenants.tenant_id"), index=True, nullable=True)
   center_id: Mapped[str | None] = mapped_column(ForeignKey("centers.center_id"), index=True, nullable=True)
   is_platform_admin: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+  password_reset_required: Mapped[bool] = mapped_column(
+    Boolean, nullable=False, default=False, server_default="false"
+  )
   is_active: Mapped[bool] = mapped_column(Boolean, default=True)
   created_at: Mapped[datetime] = mapped_column(
     DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)

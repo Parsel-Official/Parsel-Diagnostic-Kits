@@ -185,6 +185,12 @@ class UserCreateRequest(BaseModel):
   center_id: str | None = None
 
 
+class PasswordResetRequest(BaseModel):
+  email: str
+  current_password: str = Field(min_length=1, max_length=256)
+  new_password: str = Field(min_length=12, max_length=128)
+
+
 class DashboardSummary(BaseModel):
   samples_total: int
   samples_pending: int

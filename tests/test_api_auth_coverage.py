@@ -8,6 +8,7 @@ PUBLIC_ENDPOINTS = {
     ("/api/v1/health/ready", "get"),
     ("/api/v1/health", "get"),
     ("/api/v1/auth/login", "post"),
+    ("/api/v1/auth/password-reset", "post"),
 }
 
 

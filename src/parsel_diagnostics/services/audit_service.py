@@ -17,6 +17,10 @@ from parsel_diagnostics.models.fleet import Center, Tenant
 from parsel_diagnostics.models.user import User
 
 
+class PasswordResetRequiredError(Exception):
+  """Raised when a valid login must rotate an existing password before access."""
+
+
 class AuthService:
   def __init__(self, db: Session) -> None:
     self.db = db
@@ -39,6 +43,8 @@ class AuthService:
       return None
     if limiter:
       limiter.clear(email, client_ip)
+    if user.password_reset_required:
+      raise PasswordResetRequiredError("Password reset required")
     token = create_access_token(str(user.id), user.role, user.email)
     return {
       "access_token": token,
@@ -47,6 +53,36 @@ class AuthService:
       "email": user.email,
       "full_name": user.full_name,
     }
+
+  def reset_password(
+    self,
+    email: str,
+    current_password: str,
+    new_password: str,
+    client_ip: str | None = None,
+  ) -> User | None:
+    limiter = LoginRateLimiter() if get_settings().app_env != "development" else None
+    if limiter:
+      limiter.ensure_allowed(email, client_ip)
+
+    if not is_password_strong(new_password):
+      raise ValueError("New password must be 12-128 characters and use at least three character classes")
+
+    user = self.authenticate(email, current_password)
+    if not user:
+      if limiter:
+        limiter.record_failure(email, client_ip)
+      return None
+    if verify_password(new_password, user.hashed_password):
+      raise ValueError("New password must differ from the current password")
+
+    user.hashed_password = hash_password(new_password)
+    user.password_reset_required = False
+    if limiter:
+      limiter.clear(email, client_ip)
+    self.db.commit()
+    self.db.refresh(user)
+    return user
 
   def create_user(
     self,
