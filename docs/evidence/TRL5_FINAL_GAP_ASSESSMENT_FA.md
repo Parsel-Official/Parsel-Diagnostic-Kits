@@ -118,11 +118,11 @@ Commit کد بررسی‌شده: `cfd422ca897a363c2b44d6c704b4433aefd6cb13`
 
 ### شواهد نرم‌افزار و زیرساخت
 
-آخرین baseline کد که همه کنترل‌های CI و زیرساخت آن تأیید شده‌اند، commit `f220226bc849d999b5b661ee1644324ca10b58e5` است:
+آخرین baseline کد با تأیید کامل CI و زیرساخت، commit `41450856b99f78dfd447df2e590de92725acb59c` است:
 
-- CI Run #209: **۲۱۶ تست موفق، ۲ تست Skip و ۱ هشدار غیرمسدودکننده**؛ Lint، ممیزی آرشیوهای عمومی، ممیزی آسیب‌پذیری وابستگی‌ها، تولید SBOM و Docker Build موفق شدند.
+- CI Run #211: **۲۲۵ تست موفق، ۲ تست Skip و ۱ هشدار غیرمسدودکننده**؛ Lint، ممیزی آرشیوهای عمومی، ممیزی آسیب‌پذیری وابستگی‌ها، تولید SBOM و Docker Build همگی موفق شدند.
 - آزمون image داخل Docker، اجرای Python با UID 10001 و وجود migrationهای Alembic و داشبورد را تأیید کرد.
-- Infrastructure Integration Run #65 موفق شد: PostgreSQL، Redis، MinIO، API و Celery؛ migration 009 و آزمون downgrade/upgrade؛ Backup/Restore در PostgreSQL واقعی CI با ۲۶ جدول؛ و S3 object round-trip.
+- Infrastructure Integration Run #67 موفق شد: PostgreSQL، Redis، MinIO، API و Celery؛ migration 009 و آزمون downgrade/upgrade؛ Backup/Restore در PostgreSQL واقعی CI با ۲۶ جدول؛ و S3 object round-trip.
 
 تغییرات امنیتی اخیر:
 - خواندن/فهرست‌کردن دستگاه‌های Fleet، دریافت Manifest، تأیید مدل و دانلود مدل برای کاربران tenant به tenant/center احراز‌شده محدود شده‌اند؛ فیلترهای ارسالی کاربر منبع مجوز نیستند.
@@ -132,10 +132,12 @@ Commit کد بررسی‌شده: `cfd422ca897a363c2b44d6c704b4433aefd6cb13`
 - دستگاه quarantined نمی‌تواند Manifest دریافت کند یا ACK بفرستد؛ checksum، شناسه‌ها و latency نیز در schema محدودیت قالب/دامنه دارند.
 - احراز هویت مستقیم دستگاه Edge هنوز پیاده‌سازی نشده است: device_token_hash ذخیره می‌شود اما در درخواست‌ها اعتبارسنجی نمی‌شود؛ در محیط غیرتوسعه، router مربوط به Fleet به platform admin محدود است. بنابراین عملیات device-to-server و چرخه چرخش token برای Production آماده نیست و نباید فعال تلقی شود.
 - مسیرهای عملیاتی فاقد row-level scope در محیط غیرتوسعه همچنان به platform admin محدودند؛ این یک baseline fail-closed است، نه اثبات آمادگی SaaS چندمستأجری کامل.
+- API inference ورودی CSV با validatorهای ماژولی دارد و response schema نوع‌دار شده است؛ schema typed برای هر ردیف ورودی و اتصال end-to-end به workflow import هنوز کامل نیست.
+- namespace جداگانه model registry و ردیابی preprocessing version در audit هنوز کامل نشده‌اند.
 
-CI Run #205 و Infrastructure Integration Run #61 روی commit `262851ec97f138c7c71debafd6abb0be29e6a5f9` موفق شدند. commit `8d9222df15c9f2edf15d744c239eab02d1597e4f` نیز با CI Run #210 و Infrastructure Integration Run #66 تأیید شد: ۲۱۶ تست موفق، ۲ تست Skip، Lint، ممیزی داده، ممیزی وابستگی/SBOM، Docker Build و یکپارچه‌سازی زیرساخت همگی موفق بودند.
+CI Run #205 / Infrastructure Integration Run #61، CI Run #210 / Infrastructure Integration Run #66 و CI Run #211 / Infrastructure Integration Run #67 همگی با موفقیت کامل شدند. Run #211 آخرین کد را با ۲۲۵ تست موفق تأیید کرد.
 
-در commit `f220226bc849d999b5b661ee1644324ca10b58e5`، درصد rollout به مقدار صحیح محدود شد و Intended Use/پروتکل QPCR روشن کردند که Ct نسخه فعلی فقط اکتشافی است و از endpoint پذیرفته‌شده مطالعه خارج است. CI Run #209 و Infrastructure Integration Run #65 برای این commit نیز با موفقیت کامل شدند.
+در commit `41450856b99f78dfd447df2e590de92725acb59c`، response schema مجزا و module-typed برای دو ماژول اضافه شد؛ intended_use با module تطبیق داده می‌شود؛ Ct در پاسخ QPCR الزاماً exploratory و غیرمجاز برای استفاده عملیاتی است؛ پاسخ‌های غیرمتناهی به JSON null تبدیل می‌شوند؛ module_id در audit ثبت می‌شود؛ و تست‌های منفی cross-module در هر دو جهت اضافه شدند. manifest و اسکریپت آموزش QPCR نیز اجازه عملیاتی‌سازی Ct را رد می‌کنند.
 
 ### پروتکل‌های مطالعه
 
