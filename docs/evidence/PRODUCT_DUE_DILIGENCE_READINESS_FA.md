@@ -137,3 +137,15 @@ This section supersedes earlier statements in this document that the two researc
 - The dependency audit for commit `41acf17` reported: **No known vulnerabilities found**. The SPDX SBOM was generated and uploaded as a GitHub Actions artifact.
 
 Latest source commit at the time of writing: `1ac655a2aabb4d488bbe9dccaf4c941eeffc9fa8`.
+
+## Verification update - 16 December 2026
+
+This entry supersedes the earlier latest-commit reference above.
+
+- Commit c7b506c: **241 passed, 2 skipped, 1 warning**. Lint, public archive audit, dependency audit, SPDX SBOM, Docker Build and Infrastructure Integration all passed. Infrastructure checks confirmed password-rotation migration rollback/upgrade, PostgreSQL backup/restore across 26 tables, and PostgreSQL/Redis/MinIO/API/Celery integration.
+- Commit f4b6968: **251 passed, 2 skipped, 1 warning**. Lint, public archive audit, dependency audit/SBOM, Docker Build and Infrastructure Integration all passed.
+- Commit d6711d2: **255 passed, 2 skipped, 1 warning**. Lint, archive audit and dependency audit/SBOM passed. Docker Build and Infrastructure Integration were still running when this entry was prepared.
+- The d6711d2 change also makes readiness report the main diagnostic model separately. Development marks it not_required; non-development readiness returns HTTP 503 if the trusted main classifier artifact is unavailable.
+- Latest source commit: d6711d2bb74967dc04fb6f1565e7fe5f8d48efbc.
+- Commit pending after d6711d2: committed pytest integration tests now exercise the actual qPCR and HIV model artifacts through the authenticated FastAPI endpoints using the committed public qPCR dataset and a synthetic standard-dilution fixture. Local result: **2 passed**. This is a software integration check only, not analytical or laboratory validation.
+- Commit pending after d6711d2: real-artifact HTTP integration coverage was expanded to the public qPCR dataset (20 curve rows) and the public artus HIV-1 Dataverse archive (all 480 standard-dilution rows). The HIV request includes only metadata and predictor features; reference concentrations and derived viral-load targets are excluded from the uploaded inference input. Both real model endpoints returned HTTP 200, archived the exact input bytes and emitted audit events. Local pytest: **2 passed**. This is an inference-path software smoke test, not a new performance estimate or diagnostic claim.
