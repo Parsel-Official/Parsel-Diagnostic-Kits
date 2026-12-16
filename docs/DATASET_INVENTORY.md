@@ -10,9 +10,9 @@ Assessment date: 2026-12-13. This inventory distinguishes raw amplification curv
 - Related paper: Brintz et al., *Automated post-run analysis of arrayed quantitative PCR amplification curves using machine learning*, Gates Open Research (2025), DOI: https://doi.org/10.12688/gatesopenres.16313.1
 - Platform: TaqMan Array Card (TAC), a high-throughput arrayed qPCR platform.
 - GitHub files inspected directly:
-  - `raw_training.csv`: 30,921,212 bytes; 8,000 data rows × 387 columns. Contains 40 cycles, 100 card IDs, FAM/VIC channels and 384 well-position columns per row.
-  - `qpcr_training_data.csv`: 39,852,277 bytes; 56,539 data rows × 63 columns. Contains card/dye/position identifiers, engineered curve features, `ct`, `truth`, and model-derived fields. The observed `truth` counts are 8,192 amplified and 48,347 not-amplified; Ct is missing for the 48,347 non-amplified records.
-  - `niger_final.csv`: 77,948,217 bytes; 108,680 curve rows × 46 columns. Contains 40 numbered cycle features (`Cyc1`–`Cyc40`), `Target Name`, `Well Position`, `Reporter` (FAM/VIC), `Ct`, and `truth`; 65 targets; 80,256 FAM rows and 28,424 VIC rows; 77,774 negative, 30,901 positive and 5 unlabeled rows. All 40 cycle values are present in every row. Local SHA-256: `fb89a8b178c3b4ef24e94145ee4368e6acf615474053169447701ca60483a7e6`. Stored at `data/real/qpcr_amp_call/niger_final.csv` (local-only; excluded from Git).
+  - `raw_training.csv`: 30,921,212 bytes; 8,000 data rows Ã— 387 columns. Contains 40 cycles, 100 card IDs, FAM/VIC channels and 384 well-position columns per row.
+  - `qpcr_training_data.csv`: 39,852,277 bytes; 56,539 data rows Ã— 63 columns. Contains card/dye/position identifiers, engineered curve features, `ct`, `truth`, and model-derived fields. The observed `truth` counts are 8,192 amplified and 48,347 not-amplified; Ct is missing for the 48,347 non-amplified records.
+  - `niger_final.csv`: 77,948,217 bytes; 108,680 curve rows Ã— 46 columns. Contains 40 numbered cycle features (`Cyc1`â€“`Cyc40`), `Target Name`, `Well Position`, `Reporter` (FAM/VIC), `Ct`, and `truth`; 65 targets; 80,256 FAM rows and 28,424 VIC rows; 77,774 negative, 30,901 positive and 5 unlabeled rows. All 40 cycle values are present in every row. Local SHA-256: `fb89a8b178c3b4ef24e94145ee4368e6acf615474053169447701ca60483a7e6`. Stored at `data/real/qpcr_amp_call/niger_final.csv` (local-only; excluded from Git).
 - Paper-level scale: the paper reports 165,214 amplification curves used for model development/testing and 1,472 reactions in an external EQA comparison. These are paper-reported totals and are distinct from the row counts in the individual CSV files listed above.
 - Intended use: curve-level amplification classification and Ct estimation against the study's manual analysis labels. `truth` is an amplification label, not a disease diagnosis.
 - Licence: the GitHub repository contains a CC0-1.0 LICENSE and the article states CC0 for the data. The Zenodo record page separately displays CC BY 4.0. The downloader targets the GitHub repository files; retain attribution and re-check the applicable terms before redistributing the Zenodo archive.
@@ -22,7 +22,7 @@ Assessment date: 2026-12-13. This inventory distinguishes raw amplification curv
 
 - A candidate XGBoost classifier and Ct regressor were fitted on the TAC training source using a card-grouped 80/20 holdout; `niger_final.csv` was not used for fitting.
 - Secondary labeled cohort: 108,675 curves; accuracy 99.523%, balanced accuracy 99.369%, sensitivity 99.010%, specificity 99.727%, ROC-AUC 0.999828, PR-AUC 0.999517.
-- Ct regression on 30,901 truth-positive curves: MAE 0.780 cycles, RMSE 1.120 cycles, R² 0.9583.
+- Ct regression on 30,901 truth-positive curves: MAE 0.780 cycles, RMSE 1.120 cycles, RÂ² 0.9583.
 - This is an exploratory secondary benchmark only. The file does not expose reliable run/card/instrument identifiers; sample/run independence is unverified. It is TAC data, not QuantStudio 5 evidence. See [public secondary evaluation report](evidence/qpcr_public_secondary_evaluation.md) and machine-readable [metrics](evidence/qpcr_public_secondary_metrics.json).
 - Formal product TRL remains TRL 4; these offline public-data metrics do not demonstrate an integrated prototype in a relevant laboratory environment.
 
@@ -45,7 +45,7 @@ Assessment date: 2026-12-13. This inventory distinguishes raw amplification curv
 - Dryad: https://doi.org/10.5061/dryad.z08kprrsh
 - Related article: https://pmc.ncbi.nlm.nih.gov/articles/PMC12564657/
 - File: `Surveillance_data_v2.csv`, approximately 291.97 MB.
-- Dataset description: approximately 1.4 million saliva RT-PCR tests and 94,330 reported infections, collected 2020–2023.
+- Dataset description: approximately 1.4 million saliva RT-PCR tests and 94,330 reported infections, collected 2020â€“2023.
 - Assays: TaqPath COVID-19 Combo Kit 1.0 and Fast PCR Combo Kit 2.0; Ct variables include N, ORF1ab, S and internal controls (MS2/RNase P).
 - Data type: derived Ct, test outcomes, sequencing and cohort metadata. It is not a raw amplification-curve dataset.
 - Licence/reuse: the public landing page reviewed for this assessment did not clearly establish a reuse licence; it says to contact the authors for additional information. The file also contains pseudonymous sample/participant identifiers and demographic fields.
@@ -68,7 +68,7 @@ The CSV importer accepts Ct-only rows, curve-vector rows, and numbered cycle-col
 ### Archive and raw-curve ingestion verification (2026-12-15)
 
 - Both local public ZIP archives passed CRC checks; no duplicate member names, unsafe paths, encrypted members or symlink members were found. The qPCR-amp-call archive had 30 members (149,866,388 uncompressed bytes); the artus HIV-1 Dataverse archive had 3 members (5,944,866 uncompressed bytes).
-- The TAC raw source was reconstructed into 76,800 curves (100 cards × 2 channels × 384 wells; 40 cycles each). All 56,539 labelled reference rows joined one-to-one to reconstructed curves; 20,261 reconstructed curves had no reference label and were excluded from the labelled feature matrix. The final matrix contains exactly 40 cycle columns and no non-finite values.
+- The TAC raw source was reconstructed into 76,800 curves (100 cards Ã— 2 channels Ã— 384 wells; 40 cycles each). All 56,539 labelled reference rows joined one-to-one to reconstructed curves; 20,261 reconstructed curves had no reference label and were excluded from the labelled feature matrix. The final matrix contains exactly 40 cycle columns and no non-finite values.
 - Focused local tests: 25 passed across curve reconstruction, feature extraction, QuantStudio export parsing and mapper behavior.
 - These results verify data ingestion and software behavior only. They do not prove QuantStudio/TAC signal equivalence or relevant-laboratory validation. Formal TRL remains 4. See [ingestion validation report](evidence/qpcr_public_data_ingestion_validation.md) and [machine-readable results](evidence/qpcr_public_data_ingestion_validation.json).
 
@@ -78,7 +78,7 @@ The CSV importer accepts Ct-only rows, curve-vector rows, and numbered cycle-col
 The published qPCR-amp-call method describes FAM/VIC standardization against ROX before per-curve minimum normalization. The upstream training script applies the minimum shift to `raw_training.csv` without an explicit ROX division, and that file has no separate ROX column. The same upstream script explicitly divides EQA FAM/VIC values by ROX. Whether the released training file was pre-standardized is therefore not proven by the available source artifacts. QuantStudio 5 Raw Data is documented as pre-passive-reference-normalization, while Amplification Data contains processed Rn/Delta Rn values. Neither field is yet proven equivalent to the model's training representation. Keep the QuantStudio mapper gated; do not attest compatibility or activate inference until source preprocessing and a genuine instrument export are independently reconciled. Full assessment: [signal-semantics compatibility report](evidence/qpcr_signal_semantics_compatibility_assessment.md).
 
 
-## Additional public external datasets screened — 2026-12-15
+## Additional public external datasets screened â€” 2026-12-15
 
 | Dataset | Use | Reference | Compatibility / decision |
 |---|---|---|---|
@@ -87,9 +87,17 @@ The published qPCR-amp-call method describes FAM/VIC standardization against ROX
 
 ### Raw amplification-to-reference mapping verification (2026-12-16)
 
-- amplificationDataRaw.csv: 128,150 rows, 2,563 unique (serial, run) reactions, 50 cycles per reaction, cycles 1–50, with HIV and internal-control channels.
+- amplificationDataRaw.csv: 128,150 rows, 2,563 unique (serial, run) reactions, 50 cycles per reaction, cycles 1â€“50, with HIV and internal-control channels.
 - viralLoads.csv: 2,544 unique (serial, run) reference rows. All 2,544 keys map one-to-one to complete raw curves; 19 raw curves have no corresponding reference row.
 - All 480 type=std dilution rows map to complete raw curves.
 - Duplicate (serial, run, cycle) rows and non-numeric channel values are rejected by the integrity test.
 - Test: tests/test_real_model_runtime_smoke.py::test_public_artus_hiv_raw_curves_map_one_to_one_to_reference_runs.
 - This verifies dataset integrity and linkage only. It does not establish a raw-signal feature extractor, assay performance, independent clinical validation, or patient-sample model readiness.
+
+### Exploratory raw HIV curve feature reconstruction (2026-12-16)
+
+- Added reproducible audit script: `scripts/audit_hiv_raw_curve_feature_reconstruction.py`.
+- The script processes all 480 public standard-dilution runs using a candidate 5-point smoothing + ratio + 0.01-cycle cubic-spline workflow and compares MR/FCNA to the dataset's precomputed features.
+- MR agreement is close (HIV MR MAE 0.000566; IC MR MAE 0.001218), but FCNA absolute error remains material (HIV 3.134 cycles; IC 2.803 cycles). Correlation is high but does not eliminate this systematic error.
+- The candidate does not reproduce the full preprocessing chain or instrument-specific settings used to generate the published derived features; Cq is not reconstructed.
+- Decision: do not connect candidate raw-curve features to the HIV model or inference API. The raw-to-reference mapping is proven, but feature-level equivalence is not. See [reconstruction report](evidence/hiv_raw_curve_feature_reconstruction_2026-12-16.md) and [machine-readable metrics](evidence/hiv_raw_curve_feature_reconstruction_2026-12-16.json).
