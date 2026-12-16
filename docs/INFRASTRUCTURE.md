@@ -181,3 +181,8 @@ python scripts/offline_cli.py sync --api http://localhost:8000/api/v1
 | `QC_MIN_QUALITY_SCORE` | 0.5 | Minimum quality score |
 | `QC_MIN_SIGNAL_TO_NOISE` | 1.2 | Minimum signal-to-noise ratio |
 | `QC_MIN_AMPLIFICATION_EFFICIENCY` | 0.8 | Minimum amplification efficiency |
+
+
+### Research-only readiness
+
+The separate GET /api/v1/health/research-ready endpoint reports database, qPCR research-model and HIV standard-dilution research-model readiness. It loads each checksum-pinned research artifact independently and returns HTTP 503 if any required component is unavailable. Its scope is explicitly research_only; it does not make the main diagnosis endpoint ready and does not replace /api/v1/health/ready. Object-storage archival is still enforced on each research inference request: if exact-source archival fails, the endpoint returns HTTP 503 without returning a result.

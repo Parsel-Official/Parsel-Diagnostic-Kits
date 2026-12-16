@@ -93,3 +93,62 @@ def test_health_payload_exposes_diagnostic_model_readiness(monkeypatch):
 
   assert response.status_code == 200
   assert result.services["diagnostic_model"] == "not_required"
+
+
+def test_research_readiness_checks_both_research_models_independently(monkeypatch):
+  settings = SimpleNamespace(
+    qpcr_curve_manifest_path="models/qpcr/manifest.json",
+    hiv_standard_manifest_path="models/hiv/manifest.json",
+  )
+  monkeypatch.setattr(health, "get_settings", lambda: settings)
+  monkeypatch.setattr(health, "_check_database", lambda: "healthy")
+  monkeypatch.setattr(
+    health.QPCRCurvePredictor,
+    "from_manifest",
+    lambda _path: object(),
+  )
+  monkeypatch.setattr(
+    health.HIVStandardPredictor,
+    "from_manifest",
+    lambda _path: object(),
+  )
+  response = Response()
+
+  result = health.research_readiness(response)
+
+  assert response.status_code == 200
+  assert result["status"] == "healthy"
+  assert result["scope"] == "research_only"
+  assert result["services"]["qpcr_research_model"] == "healthy"
+  assert result["services"]["hiv_standard_research_model"] == "healthy"
+
+
+def test_research_readiness_fails_when_either_research_model_is_unavailable(monkeypatch):
+  settings = SimpleNamespace(
+    qpcr_curve_manifest_path="models/qpcr/manifest.json",
+    hiv_standard_manifest_path="models/hiv/manifest.json",
+  )
+  monkeypatch.setattr(health, "get_settings", lambda: settings)
+  monkeypatch.setattr(health, "_check_database", lambda: "healthy")
+  monkeypatch.setattr(
+    health.QPCRCurvePredictor,
+    "from_manifest",
+    lambda _path: object(),
+  )
+
+  def missing_hiv_model(_path):
+    raise RuntimeError("model artifact unavailable")
+
+  monkeypatch.setattr(
+    health.HIVStandardPredictor,
+    "from_manifest",
+    missing_hiv_model,
+  )
+  response = Response()
+
+  result = health.research_readiness(response)
+
+  assert response.status_code == 503
+  assert result["status"] == "unhealthy"
+  assert result["services"]["qpcr_research_model"] == "healthy"
+  assert result["services"]["hiv_standard_research_model"] == "unavailable"
