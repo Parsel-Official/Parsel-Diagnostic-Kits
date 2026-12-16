@@ -1,8 +1,8 @@
-"""Package the research-only QPCR-CURVE and HIV-DILUTION model bundles for local/lab deployment.
+"""Package research-only QPCR-CURVE and HIV-DILUTION bundles for local/lab deployment.
 
-The model binaries are generated artifacts and are intentionally not committed to Git.
-This script copies them into the paths consumed by Settings and verifies each manifest
-through the same predictor loaders used by the API.
+Model binaries are generated artifacts and intentionally are not committed to Git.
+Bundles are staged and verified before replacing an existing runtime bundle.
+qPCR estimators are reserialized during packaging to refresh legacy XGBoost pickle state.
 """
 
 from __future__ import annotations
@@ -11,7 +11,10 @@ import argparse
 import hashlib
 import json
 import shutil
+import tempfile
 from pathlib import Path
+
+import joblib
 
 from parsel_diagnostics.ml.hiv_dilution import (
     HIV_STANDARD_FEATURES,
@@ -42,10 +45,53 @@ def write_json(path: Path, payload: dict) -> None:
     )
 
 
+def _create_staging_directory(destination: Path, *, overwrite: bool) -> Path:
+    """Create a sibling staging directory without touching a valid current bundle."""
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    if destination.exists() and not overwrite:
+        raise FileExistsError(f"Refusing to overwrite existing bundle: {destination}")
+    return Path(
+        tempfile.mkdtemp(
+            prefix=f".{destination.name}.staging-",
+            dir=destination.parent,
+        )
+    )
+
+
+def _publish_staged_bundle(staging: Path, destination: Path, *, overwrite: bool) -> None:
+    """Publish a fully verified directory, restoring the previous one on failure."""
+    backup: Path | None = None
+    if destination.exists():
+        if not overwrite:
+            raise FileExistsError(f"Refusing to overwrite existing bundle: {destination}")
+        backup = Path(
+            tempfile.mkdtemp(
+                prefix=f".{destination.name}.backup-",
+                dir=destination.parent,
+            )
+        )
+        backup.rmdir()
+        destination.replace(backup)
+
+    try:
+        staging.replace(destination)
+    except Exception:
+        if backup is not None and backup.exists() and not destination.exists():
+            backup.replace(destination)
+        raise
+    else:
+        if backup is not None and backup.exists():
+            shutil.rmtree(backup)
+
+
 def package_qpcr(source: Path, destination: Path, *, overwrite: bool) -> dict:
     provenance_path = source / "manifest.json"
     if not provenance_path.is_file():
         raise FileNotFoundError(f"Missing qPCR source manifest: {provenance_path}")
+    provenance = json.loads(provenance_path.read_text(encoding="utf-8"))
+    if not isinstance(provenance, dict):
+        raise ValueError("qPCR source manifest must contain a JSON object")
+
     candidates = (
         ("truth_classifier.joblib", "ct_regressor.joblib"),
         ("truth_xgboost_tuned.joblib", "ct_xgboost_tuned.joblib"),
@@ -61,48 +107,56 @@ def package_qpcr(source: Path, destination: Path, *, overwrite: bool) -> dict:
         raise FileNotFoundError(
             "No supported qPCR classifier/regressor pair found in " + str(source)
         )
-    classifier_source = source / selected[0]
-    regressor_source = source / selected[1]
-    if destination.exists():
-        if not overwrite:
-            raise FileExistsError(f"Refusing to overwrite existing bundle: {destination}")
-        shutil.rmtree(destination)
-    destination.mkdir(parents=True)
 
-    classifier = destination / classifier_source.name
-    regressor = destination / regressor_source.name
-    shutil.copy2(classifier_source, classifier)
-    shutil.copy2(regressor_source, regressor)
-    provenance = json.loads(provenance_path.read_text(encoding="utf-8"))
-    manifest = {
-        "intended_use": QPCR_INTENDED_USE,
-        "ct_estimate_status": "exploratory_not_validated",
-        "ct_use_permitted": False,
-        "preprocessing_version": QPCR_PREPROCESSING_VERSION,
-        "features": list(QPCR_CYCLE_FEATURES),
-        "normalization": "curve - min(curve) + 1",
-        "classifier_threshold_default": float(
-            provenance.get("classifier_threshold_default", 0.5)
-        ),
-        "source_provenance": provenance,
-        "source_manifest_sha256": sha256(provenance_path),
-        "model_artifacts": {
-            "amplification_classifier": {
-                "file": classifier.name,
-                "sha256": sha256(classifier),
+    staging = _create_staging_directory(destination, overwrite=overwrite)
+    try:
+        classifier_source = source / selected[0]
+        regressor_source = source / selected[1]
+        classifier = staging / classifier_source.name
+        regressor = staging / regressor_source.name
+
+        # Re-pickle with the active training/runtime stack. This refreshes legacy
+        # XGBoost Booster serialization and avoids carrying stale pickle state forward.
+        joblib.dump(joblib.load(classifier_source), classifier)
+        joblib.dump(joblib.load(regressor_source), regressor)
+
+        manifest = {
+            "intended_use": QPCR_INTENDED_USE,
+            "ct_estimate_status": "exploratory_not_validated",
+            "ct_use_permitted": False,
+            "preprocessing_version": QPCR_PREPROCESSING_VERSION,
+            "features": list(QPCR_CYCLE_FEATURES),
+            "normalization": "curve - min(curve) + 1",
+            "classifier_threshold_default": float(
+                provenance.get("classifier_threshold_default", 0.5)
+            ),
+            "source_provenance": provenance,
+            "source_manifest_sha256": sha256(provenance_path),
+            "model_serialization": "joblib-reserialized-during-packaging",
+            "model_artifacts": {
+                "amplification_classifier": {
+                    "file": classifier.name,
+                    "source_sha256": sha256(classifier_source),
+                    "sha256": sha256(classifier),
+                },
+                "ct_regressor": {
+                    "file": regressor.name,
+                    "source_sha256": sha256(regressor_source),
+                    "sha256": sha256(regressor),
+                },
             },
-            "ct_regressor": {
-                "file": regressor.name,
-                "sha256": sha256(regressor),
-            },
-        },
-    }
-    manifest_path = destination / "manifest.json"
-    write_json(manifest_path, manifest)
-    predictor = QPCRCurvePredictor.from_manifest(manifest_path)
+        }
+        manifest_path = staging / "manifest.json"
+        write_json(manifest_path, manifest)
+        predictor = QPCRCurvePredictor.from_manifest(manifest_path)
+        _publish_staged_bundle(staging, destination, overwrite=overwrite)
+    finally:
+        if staging.exists():
+            shutil.rmtree(staging)
+
     return {
         "module": "QPCR-CURVE",
-        "manifest": str(manifest_path),
+        "manifest": str(destination / "manifest.json"),
         "preprocessing_version": predictor.preprocessing_version,
         "ct_use_permitted": False,
         "classifier_sha256": predictor.classifier_sha256,
@@ -116,27 +170,32 @@ def package_hiv(source: Path, destination: Path, *, overwrite: bool) -> dict:
     for required in (model_source, manifest_source):
         if not required.is_file():
             raise FileNotFoundError(f"Missing HIV standard artifact: {required}")
-    if destination.exists():
-        if not overwrite:
-            raise FileExistsError(f"Refusing to overwrite existing bundle: {destination}")
-        shutil.rmtree(destination)
-    destination.mkdir(parents=True)
-    model = destination / model_source.name
-    shutil.copy2(model_source, model)
+
     manifest = json.loads(manifest_source.read_text(encoding="utf-8"))
-    source_model_hash = manifest.get("model_sha256")
-    if source_model_hash != sha256(model_source):
+    if not isinstance(manifest, dict):
+        raise ValueError("HIV source manifest must contain a JSON object")
+    if manifest.get("model_sha256") != sha256(model_source):
         raise ValueError("HIV source manifest checksum does not match model.joblib")
-    manifest["preprocessing_version"] = HIV_STANDARD_PREPROCESSING_VERSION
-    manifest["features"] = list(HIV_STANDARD_FEATURES)
-    manifest["model_file"] = model.name
-    manifest["model_sha256"] = sha256(model)
-    manifest_path = destination / "manifest.json"
-    write_json(manifest_path, manifest)
-    predictor = HIVStandardPredictor.from_manifest(manifest_path)
+
+    staging = _create_staging_directory(destination, overwrite=overwrite)
+    try:
+        model = staging / model_source.name
+        shutil.copy2(model_source, model)
+        manifest["preprocessing_version"] = HIV_STANDARD_PREPROCESSING_VERSION
+        manifest["features"] = list(HIV_STANDARD_FEATURES)
+        manifest["model_file"] = model.name
+        manifest["model_sha256"] = sha256(model)
+        manifest_path = staging / "manifest.json"
+        write_json(manifest_path, manifest)
+        predictor = HIVStandardPredictor.from_manifest(manifest_path)
+        _publish_staged_bundle(staging, destination, overwrite=overwrite)
+    finally:
+        if staging.exists():
+            shutil.rmtree(staging)
+
     return {
         "module": "HIV-DILUTION",
-        "manifest": str(manifest_path),
+        "manifest": str(destination / "manifest.json"),
         "preprocessing_version": predictor.preprocessing_version,
         "model_sha256": predictor.model_sha256,
     }

@@ -4,6 +4,7 @@
 
 ## پیش‌نیازها
 
+- Python 3.12؛ نسخه XGBoost قفل‌شده در وابستگی آموزش پروژه به Python 3.12 یا بالاتر نیاز دارد.
 - نصب پروژه با وابستگی‌های آموزش: `python -m pip install -e ".[dev,training]"`
 - وجود artifactهای منبع qPCR در `artifacts/qpcr_curves_public_eval/` شامل manifest و یک جفت classifier/regressor پشتیبانی‌شده.
 - وجود artifactهای منبع HIV در `artifacts/hiv_standard/` شامل `model.joblib` و `manifest.json`.
@@ -16,12 +17,14 @@
 python scripts/package_research_models.py --source-root artifacts --output-root data/models --overwrite
 ```
 
-اسکریپت قبل از اعلام موفقیت، manifestها و checksum مدل‌ها را از طریق همان loaderهای مورد استفاده API بررسی می‌کند. خروجی باید شامل این مسیرها باشد:
+اسکریپت manifestها و checksum مدل‌ها را از طریق همان loaderهای مورد استفاده API بررسی می‌کند. مدل‌های qPCR در پوشه staging بارگذاری و با نسخه فعال کتابخانه‌ها مجدداً serialize می‌شوند تا وضعیت pickle قدیمی XGBoost به بسته نهایی منتقل نشود. هر دو checksum منبع و خروجی در manifest ثبت می‌شوند. بسته فقط پس از تأیید loader منتشر می‌شود؛ در صورت شکست اعتبارسنجی، بسته قبلی حفظ می‌شود.
+
+خروجی باید شامل این مسیرها باشد:
 
 - `data/models/qpcr_curve/manifest.json` و دو artifact مدل
 - `data/models/hiv_standard/manifest.json` و artifact مدل
 
-گزینه `--overwrite` فقط دو پوشه خروجی همین ماژول‌ها را جایگزین می‌کند. مسیرهای منبع را بررسی کنید؛ از اجرای اسکریپت با مسیر خروجی نامرتبط خودداری کنید.
+گزینه `--overwrite` فقط دو پوشه خروجی همین ماژول‌ها را جایگزین می‌کند. مسیرهای منبع و مقصد را پیش از اجرا بررسی کنید؛ از اجرای اسکریپت با مسیر خروجی نامرتبط خودداری کنید.
 
 ## پیکربندی API
 
@@ -35,20 +38,21 @@ python scripts/package_research_models.py --source-root artifacts --output-root 
 
 ## آزمون بسته و API
 
-پس از بسته‌بندی:
+پس از بسته‌بندی، آزمون‌های قرارداد API و loaderهای هر دو مدل را اجرا کنید:
 
 ```powershell
-python scripts/run_qpcr_api_relevant_environment_smoke.py
-python scripts/run_hiv_api_relevant_environment_smoke.py
+python -m pytest tests/test_research_model_packaging.py tests/test_research_models_api.py tests/test_qpcr_curve_predictor.py tests/test_hiv_dilution_predictor.py -q
 ```
 
-این smoke testها مسیر HTTP، اعتبارسنجی manifest و checksum، کنترل ورودی و ثبت audit را در محیط تست بررسی می‌کنند. برای بررسی سریع‌تر نیز مجموعه تست‌های مخزن را اجرا کنید:
+برای بررسی کامل‌تر:
 
 ```powershell
 python -m ruff check src tests scripts
-python -m pytest -q
+python -m pytest tests -q
 docker compose config --quiet
 ```
+
+آزمون یکپارچگی کامل PostgreSQL، Redis، MinIO، API، Celery، مهاجرت چرخش گذرواژه و چرخه backup/restore در Workflow با نام `Infrastructure Integration` تعریف شده است. وضعیت آن را در GitHub Actions مخزن بررسی کنید.
 
 ## نکات تحویل
 
