@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from parsel_diagnostics.core.storage import StorageService, get_storage
 from parsel_diagnostics.kits.registry import get_kit_adapter
+from parsel_diagnostics.models.fleet import EdgeDevice
 from parsel_diagnostics.models.sample import KitCalibration, Sample
 from parsel_diagnostics.pipeline.report import sample_to_raw_data
 from parsel_diagnostics.schemas import SampleInput, SampleResponse
@@ -41,6 +42,27 @@ class SampleService:
     if tenant_id is not None:
       sample_input.tenant_id = tenant_id
       sample_input.center_id = center_id
+      if sample_input.device_id:
+        device_query = self.db.query(EdgeDevice).filter(
+          EdgeDevice.device_id == sample_input.device_id,
+          EdgeDevice.tenant_id == tenant_id,
+          EdgeDevice.status != "quarantined",
+        )
+        if center_id is not None:
+          device_query = device_query.filter(EdgeDevice.center_id == center_id)
+        if not device_query.first():
+          raise ValueError("Device is not available in the authenticated tenant/center")
+      if sample_input.batch_id:
+        raise ValueError("Batch association is unavailable to tenant-scoped users until batch isolation is implemented")
+      if sample_input.calibration_lot:
+        calibration_query = self.db.query(KitCalibration).filter(
+          KitCalibration.lot_number == sample_input.calibration_lot,
+          KitCalibration.tenant_id == tenant_id,
+        )
+        if center_id is not None:
+          calibration_query = calibration_query.filter(KitCalibration.center_id == center_id)
+        if not calibration_query.first():
+          raise ValueError("Calibration lot is not available in the authenticated tenant/center")
 
     existing_query = self.db.query(Sample).filter(Sample.sample_id == sample_input.sample_id)
     if tenant_id is not None:

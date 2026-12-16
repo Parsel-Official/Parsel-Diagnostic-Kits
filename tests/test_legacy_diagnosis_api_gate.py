@@ -14,12 +14,14 @@ def test_staging_does_not_mount_legacy_diagnosis_routes(monkeypatch):
         debug=False,
         secret_key="staging-secret-key-that-is-unique-and-long",
         edge_bundle_secret="staging-edge-bundle-secret-that-is-unique",
-        database_url="postgresql://parsel_user:unique-db-password@db.internal:5432/parsel",
+        database_url="postgresql://parsel_user:unique-db-password@db.internal:5432/parsel?sslmode=verify-full",
+        s3_endpoint="https://s3.internal:9000",
+        offline_sync_api_url="https://api.internal/api/v1",
         s3_access_key="parsel-staging",
         s3_secret_key="unique-s3-secret",
-        redis_url="redis://:unique-redis-password@redis.internal:6379/0",
-        celery_broker_url="redis://:unique-redis-password@redis.internal:6379/1",
-        celery_result_backend="redis://:unique-redis-password@redis.internal:6379/2",
+        redis_url="rediss://:unique-redis-password@redis.internal:6379/0",
+        celery_broker_url="rediss://:unique-redis-password@redis.internal:6379/1",
+        celery_result_backend="rediss://:unique-redis-password@redis.internal:6379/2",
     )
     monkeypatch.setattr(api_main, "get_settings", lambda: settings)
 

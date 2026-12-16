@@ -11,6 +11,8 @@ from parsel_diagnostics.core.config import get_settings
 from parsel_diagnostics.core.database import get_db
 from parsel_diagnostics.core.rbac import Permission
 from parsel_diagnostics.core.storage import StorageService
+from parsel_diagnostics.models.fleet import EdgeDevice
+from parsel_diagnostics.models.sample import KitCalibration
 from parsel_diagnostics.importers.qpcr_csv import parse_qpcr_csv, wells_summary
 from parsel_diagnostics.importers.qpcr_rdml import parse_qpcr_rdml
 from parsel_diagnostics.schemas import QpcrImportResponse
@@ -31,6 +33,22 @@ async def read_qpcr_upload(file: UploadFile, max_bytes: int) -> bytes:
       detail=f"Upload exceeds the configured {max_bytes}-byte limit",
     )
   return content
+
+
+def validate_import_devices(db: Session, user: CurrentUser, device_ids: set[str]) -> None:
+  """Ensure every referenced instrument belongs to the caller's tenant and center."""
+  if user.is_platform_admin:
+    return
+  for device_id in device_ids:
+    query = db.query(EdgeDevice).filter(
+      EdgeDevice.device_id == device_id,
+      EdgeDevice.tenant_id == user.tenant_id,
+      EdgeDevice.status != "quarantined",
+    )
+    if user.center_id:
+      query = query.filter(EdgeDevice.center_id == user.center_id)
+    if not query.first():
+      raise HTTPException(status_code=404, detail="Device not found")
 
 
 def archive_qpcr_source(content: bytes, fmt: str) -> str:
@@ -60,6 +78,21 @@ async def import_qpcr_file(
   user: CurrentUser = Depends(require_permission(Permission.SAMPLES_WRITE)),
 ) -> QpcrImportResponse:
   """Upload qPCR instrument output — CSV or RDML format."""
+  if batch_id and not user.is_platform_admin:
+    raise HTTPException(
+      status_code=403,
+      detail="Batch association is restricted until tenant-scoped batch access is implemented",
+    )
+  if calibration_lot and not user.is_platform_admin:
+    calibration_query = db.query(KitCalibration).filter(
+      KitCalibration.lot_number == calibration_lot,
+      KitCalibration.tenant_id == user.tenant_id,
+    )
+    if user.center_id:
+      calibration_query = calibration_query.filter(KitCalibration.center_id == user.center_id)
+    if not calibration_query.first():
+      raise HTTPException(status_code=404, detail="Calibration lot not found")
+
   content = await read_qpcr_upload(file, get_settings().qpcr_max_upload_bytes)
   if not content:
     raise HTTPException(status_code=400, detail="The file is empty")
@@ -83,6 +116,13 @@ async def import_qpcr_file(
       raise HTTPException(status_code=400, detail="The format must be csv or rdml")
   except ValueError as exc:
     raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+  referenced_devices = {
+    value
+    for value in [device_id, *(well.sample.device_id for well in wells)]
+    if value
+  }
+  validate_import_devices(db, user, referenced_devices)
 
   raw_file_uri = archive_qpcr_source(content, fmt)
 

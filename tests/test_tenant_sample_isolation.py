@@ -4,8 +4,8 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from parsel_diagnostics.core.database import Base
-from parsel_diagnostics.models.fleet import Center, Tenant
-from parsel_diagnostics.models.sample import Sample
+from parsel_diagnostics.models.fleet import Center, EdgeDevice, Tenant
+from parsel_diagnostics.models.sample import KitCalibration, Sample
 from parsel_diagnostics.models.user import User  # noqa: F401
 from parsel_diagnostics.services.sample_service import SampleService
 
@@ -151,3 +151,143 @@ def test_unscoped_operational_routers_are_platform_admin_only_in_production(monk
 
   response = TestClient(app).get("/api/v1/batches/")
   assert response.status_code == 403
+
+
+def test_qpcr_import_rejects_devices_outside_tenant_or_center():
+  import uuid
+
+  import pytest
+  from fastapi import HTTPException
+
+  from parsel_diagnostics.api.deps import CurrentUser
+  from parsel_diagnostics.api.routes.import_qpcr import validate_import_devices
+
+  db = _session()
+  db.add_all([
+    Tenant(tenant_id="tenant-a", name="Tenant A"),
+    Tenant(tenant_id="tenant-b", name="Tenant B"),
+    Center(center_id="center-a1", tenant_id="tenant-a", name="Center A1"),
+    Center(center_id="center-a2", tenant_id="tenant-a", name="Center A2"),
+    Center(center_id="center-b1", tenant_id="tenant-b", name="Center B1"),
+    EdgeDevice(device_id="device-a1", tenant_id="tenant-a", center_id="center-a1"),
+    EdgeDevice(device_id="device-a2", tenant_id="tenant-a", center_id="center-a2"),
+    EdgeDevice(device_id="device-b1", tenant_id="tenant-b", center_id="center-b1"),
+  ])
+  db.commit()
+
+  tenant_admin = CurrentUser(
+    id=uuid.uuid4(),
+    email="tenant-admin@example.test",
+    role="admin",
+    full_name="Tenant Admin",
+    tenant_id="tenant-a",
+  )
+  center_operator = CurrentUser(
+    id=uuid.uuid4(),
+    email="center-operator@example.test",
+    role="operator",
+    full_name="Center Operator",
+    tenant_id="tenant-a",
+    center_id="center-a1",
+  )
+
+  validate_import_devices(db, tenant_admin, {"device-a1", "device-a2"})
+  with pytest.raises(HTTPException) as cross_tenant:
+    validate_import_devices(db, tenant_admin, {"device-b1"})
+  assert cross_tenant.value.status_code == 404
+
+  with pytest.raises(HTTPException) as cross_center:
+    validate_import_devices(db, center_operator, {"device-a2"})
+  assert cross_center.value.status_code == 404
+  db.close()
+
+
+def test_sample_creation_rejects_device_from_another_tenant(monkeypatch):
+  import pytest
+
+  from parsel_diagnostics.schemas import SampleInput
+  import parsel_diagnostics.services.sample_service as sample_module
+
+  class Adapter:
+    def extract_features(self, raw_data):
+      return {"ct_value": 21.5}
+
+  db = _session()
+  db.add_all([
+    Tenant(tenant_id="tenant-a", name="Tenant A"),
+    Tenant(tenant_id="tenant-b", name="Tenant B"),
+    Center(center_id="center-a1", tenant_id="tenant-a", name="Center A1"),
+    Center(center_id="center-b1", tenant_id="tenant-b", name="Center B1"),
+    EdgeDevice(device_id="device-b1", tenant_id="tenant-b", center_id="center-b1"),
+  ])
+  db.commit()
+  monkeypatch.setattr(sample_module, "get_kit_adapter", lambda _kit: Adapter())
+
+  payload = SampleInput(
+    sample_id="new-sample-cross-tenant-device",
+    kit_type="qpcr",
+    device_id="device-b1",
+  )
+  with pytest.raises(ValueError, match="authenticated tenant/center"):
+    SampleService(db, storage=object()).create_sample(
+      payload,
+      tenant_id="tenant-a",
+      center_id="center-a1",
+    )
+  db.close()
+
+def test_sample_creation_rejects_calibration_lot_from_another_tenant(monkeypatch):
+  import pytest
+
+  import parsel_diagnostics.services.sample_service as sample_module
+  from parsel_diagnostics.schemas import SampleInput
+
+  class Adapter:
+    def extract_features(self, raw_data):
+      return {"ct_value": 21.5}
+
+  db = _session()
+  db.add_all([
+    Tenant(tenant_id="tenant-a", name="Tenant A"),
+    Tenant(tenant_id="tenant-b", name="Tenant B"),
+    KitCalibration(
+      lot_number="LOT-B",
+      tenant_id="tenant-b",
+      kit_type="qpcr",
+    ),
+  ])
+  db.commit()
+  monkeypatch.setattr(sample_module, "get_kit_adapter", lambda _kit: Adapter())
+
+  payload = SampleInput(
+    sample_id="sample-cross-tenant-calibration",
+    kit_type="qpcr",
+    calibration_lot="LOT-B",
+  )
+  with pytest.raises(ValueError, match="Calibration lot is not available"):
+    SampleService(db, storage=object()).create_sample(
+      payload,
+      tenant_id="tenant-a",
+    )
+  db.close()
+
+
+def test_tenant_scoped_sample_cannot_attach_unscoped_batch():
+  import pytest
+
+  from parsel_diagnostics.schemas import SampleInput
+
+  db = _session()
+  db.add(Tenant(tenant_id="tenant-a", name="Tenant A"))
+  db.commit()
+  payload = SampleInput(
+    sample_id="sample-unscoped-batch",
+    kit_type="qpcr",
+    batch_id="batch-other-tenant",
+  )
+  with pytest.raises(ValueError, match="Batch association is unavailable"):
+    SampleService(db, storage=object()).create_sample(
+      payload,
+      tenant_id="tenant-a",
+    )
+  db.close()
