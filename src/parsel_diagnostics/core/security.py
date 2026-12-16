@@ -7,8 +7,22 @@ from passlib.context import CryptContext
 
 from parsel_diagnostics.core.config import get_settings
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+# bcrypt_sha256 pre-hashes long passphrases; legacy bcrypt hashes remain verifiable.
+pwd_context = CryptContext(schemes=["bcrypt_sha256", "bcrypt"], deprecated="auto")
 ALGORITHM = "HS256"
+
+
+def is_password_strong(password: str) -> bool:
+  """Require a long password with at least three character classes."""
+  if len(password) < 12 or len(password) > 128:
+    return False
+  classes = (
+    any(char.islower() for char in password),
+    any(char.isupper() for char in password),
+    any(char.isdigit() for char in password),
+    any(not char.isalnum() for char in password),
+  )
+  return sum(classes) >= 3
 
 
 def hash_password(password: str) -> str:

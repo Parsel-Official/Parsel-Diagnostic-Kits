@@ -1,6 +1,6 @@
 """Authentication API."""
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
@@ -8,6 +8,10 @@ from parsel_diagnostics.api.deps import CurrentUser, get_current_user, require_p
 from parsel_diagnostics.core.database import get_db
 from parsel_diagnostics.core.rbac import Permission
 from parsel_diagnostics.schemas import AuthLoginResponse, UserCreateRequest
+from parsel_diagnostics.core.auth_rate_limit import (
+  LoginRateLimitExceeded,
+  LoginRateLimitUnavailable,
+)
 from parsel_diagnostics.services.audit_service import AuthService
 from parsel_diagnostics.services.audit_trail import AuditTrailService
 
@@ -16,10 +20,21 @@ router = APIRouter(prefix="/auth")
 
 @router.post("/login", response_model=AuthLoginResponse)
 def login(
+  request: Request,
   form: OAuth2PasswordRequestForm = Depends(),
   db: Session = Depends(get_db),
 ) -> AuthLoginResponse:
-  result = AuthService(db).login(form.username, form.password)
+  client_ip = request.client.host if request.client else None
+  try:
+    result = AuthService(db).login(form.username, form.password, client_ip=client_ip)
+  except LoginRateLimitExceeded as exc:
+    raise HTTPException(
+      status_code=429,
+      detail="Too many failed login attempts. Try again later.",
+      headers={"Retry-After": "900"},
+    ) from exc
+  except LoginRateLimitUnavailable as exc:
+    raise HTTPException(status_code=503, detail="Authentication service temporarily unavailable") from exc
   if not result:
     raise HTTPException(status_code=401, detail="Incorrect email or password")
   AuditTrailService(db).log(

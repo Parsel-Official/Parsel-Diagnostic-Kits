@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 from typing import Literal
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -139,14 +139,32 @@ class Settings(BaseSettings):
             problems.append("DATABASE_URL must not use the bundled development credentials")
         if self.s3_access_key == "barekat" or self.s3_secret_key == "barekatsecret":
             problems.append("S3 credentials must not use bundled development credentials")
-        redis_passwords = [
-            urlsplit(value).password
-            for value in (self.redis_url, self.celery_broker_url, self.celery_result_backend)
-        ]
+        redis_urls = {
+            "REDIS_URL": self.redis_url,
+            "CELERY_BROKER_URL": self.celery_broker_url,
+            "CELERY_RESULT_BACKEND": self.celery_result_backend,
+        }
+        redis_passwords = [urlsplit(value).password for value in redis_urls.values()]
         if any(password is None for password in redis_passwords):
             problems.append("Redis URLs must include authentication credentials outside development")
         if any(password == "barekatredis" for password in redis_passwords):
             problems.append("Redis URLs must not use bundled development credentials")
+        for name, value in redis_urls.items():
+            if urlsplit(value).scheme != "rediss":
+                problems.append(f"{name} must use TLS via rediss:// outside development")
+
+        database = urlsplit(self.database_url)
+        if not database.scheme.startswith("postgresql"):
+            problems.append("DATABASE_URL must use PostgreSQL outside development")
+        else:
+            sslmode = parse_qs(database.query).get("sslmode", [""])[0].lower()
+            if sslmode not in {"require", "verify-ca", "verify-full"}:
+                problems.append("DATABASE_URL must set sslmode=require, verify-ca, or verify-full")
+
+        if urlsplit(self.s3_endpoint).scheme != "https":
+            problems.append("S3_ENDPOINT must use HTTPS outside development")
+        if urlsplit(self.offline_sync_api_url).scheme != "https":
+            problems.append("OFFLINE_SYNC_API_URL must use HTTPS outside development")
 
         if self.app_env == "production":
             if self.qpcr_max_upload_bytes < 1:

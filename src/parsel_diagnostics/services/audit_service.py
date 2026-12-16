@@ -2,9 +2,17 @@
 
 from sqlalchemy.orm import Session
 
+from parsel_diagnostics.core.auth_rate_limit import (
+  LoginRateLimiter,
+)
 from parsel_diagnostics.core.config import get_settings
 from parsel_diagnostics.core.rbac import canonical_role, is_valid_role
-from parsel_diagnostics.core.security import create_access_token, hash_password, verify_password
+from parsel_diagnostics.core.security import (
+  create_access_token,
+  hash_password,
+  is_password_strong,
+  verify_password,
+)
 from parsel_diagnostics.models.fleet import Center, Tenant
 from parsel_diagnostics.models.user import User
 
@@ -19,10 +27,18 @@ class AuthService:
       return None
     return user
 
-  def login(self, email: str, password: str) -> dict | None:
+  def login(self, email: str, password: str, client_ip: str | None = None) -> dict | None:
+    limiter = LoginRateLimiter() if get_settings().app_env != "development" else None
+    if limiter:
+      limiter.ensure_allowed(email, client_ip)
+
     user = self.authenticate(email, password)
     if not user:
+      if limiter:
+        limiter.record_failure(email, client_ip)
       return None
+    if limiter:
+      limiter.clear(email, client_ip)
     token = create_access_token(str(user.id), user.role, user.email)
     return {
       "access_token": token,
@@ -43,6 +59,8 @@ class AuthService:
   ) -> User:
     if not is_valid_role(role):
       raise ValueError(f"Invalid role: {role}")
+    if not is_password_strong(password):
+      raise ValueError("Password must be 12-128 characters and use at least three character classes")
     if not tenant_id:
       if get_settings().app_env != "development":
         raise ValueError("A tenant assignment is required for every non-platform user")

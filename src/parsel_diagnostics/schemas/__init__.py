@@ -178,7 +178,7 @@ class AuthLoginResponse(BaseModel):
 
 class UserCreateRequest(BaseModel):
   email: str
-  password: str
+  password: str = Field(min_length=12, max_length=128)
   full_name: str
   role: str = "operator"
   tenant_id: str | None = None

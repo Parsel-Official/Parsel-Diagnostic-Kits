@@ -113,7 +113,7 @@ def test_user_creation_rejects_center_from_another_tenant():
   with pytest.raises(ValueError, match="Center does not belong"):
     AuthService(db).create_user(
       email="operator@example.test",
-      password="a-strong-test-password",
+      password="Strong-Test-Password-2026!",
       full_name="Operator",
       tenant_id="tenant-a",
       center_id="center-b1",

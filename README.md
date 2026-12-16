@@ -110,6 +110,9 @@ pip install -e ".[edge]"
 - A platform administrator must be provisioned through a controlled database operation (is_platform_admin = true). Tenant administrators can create users only inside their own tenant; center assignments are validated against that tenant.
 - Sample list/get/create, calibration registration/read, and persisted qPCR imports apply the authenticated tenant and optional center scope. Client-supplied tenant/center identifiers are overridden for tenant-scoped users.
 - Operational routers that do not yet enforce row-level tenant scope (batches, research model administration, validation, change control, LIS, drift, fleet, audit, dashboard, ML and Edge) are platform-administrator-only outside development. This is a fail-closed interim restriction, not a claim that every tenant workflow is production-ready.
+- Non-development login attempts are throttled through Redis: five failed attempts per email or source IP in a 15-minute window. If Redis is unavailable, authentication fails closed with HTTP 503 rather than bypassing the limit.
+- New user passwords must be 12–128 characters and contain at least three of lowercase, uppercase, digits, and non-alphanumeric characters. Existing accounts are not automatically forced through a password reset by this change; account rotation remains a go-live task.
+- Outside development, PostgreSQL must use sslmode=require/verify-ca/verify-full, Redis connections must use rediss://, and S3 plus offline-sync endpoints must use HTTPS. Configuration validation rejects plaintext transports.
 
 ## Phase 4 — Advanced Decision Support (Legacy Prototype / Not Clinically Validated)
 
