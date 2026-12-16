@@ -109,3 +109,19 @@ docker compose ps
 طبق راهنمای رسمی QuantStudio 3/5، Raw Data فلورسانس خام و نرمال‌نشده هر filter set است؛ Amplification Data شامل Rn نرمال‌شده با مرجع غیرفعال و در صورت وجود Delta Rn جبران‌شده از baseline است. پیش‌نمایش سامانه اکنون رنگ Passive Reference و نام ستون‌های اندازه‌گیری Amplification Data را جداگانه نمایش می‌دهد. تقسیم دستی reporter بر passive reference صرفاً یک تبدیل کاندید است و تا مقایسه جفت‌شده نباید معادل Rn یا سیگنال آموزشی مدل فرض شود.
 
 مرجع: Thermo Fisher Scientific, MAN0010409, صفحات ۲۷ تا ۳۴: https://documents.thermofisher.com/TFS-Assets/LSG/manuals/MAN0010409_QuantStudio_CLA_UG.pdf
+
+
+## تکمیل ممیزی روش FCNA و ابزارهای تحویل — ۱۶ دسامبر ۲۰۲۶
+
+- ابزار \`scripts/research_handoff_preflight.py\` یکپارچگی checksum bundleهای QPCR-CURVE و HIV-DILUTION، ممنوعیت استفاده عملیاتی Ct، وضعیت Model Registry و مرز fail-closed مسیر QuantStudio را بررسی می‌کند.
+- ابزار \`scripts/verify_lab_handoff_package.py\` صحت SHA-256 بسته ZIP، sidecar، تمام ورودی‌های manifest داخلی، پوشش فایل‌ها، نبود فایل secrets با نام \`.env\` و تطابق Commit بسته با HEAD را کنترل می‌کند.
+- تست‌های رگرسیون برای کنترل‌های فوق اضافه شده‌اند.
+- بررسی qpcR نشان داد راهنمای آن FCNA را با log2 بیان می‌کند، اما کد منبع R از natural-log استفاده می‌کند و MR/FCN را گرد می‌کند. آزمون روی ۴۸۰ ردیف نشان داد natural-log اختلاف را افزایش می‌دهد؛ هیچ‌یک از قراردادها تأیید یا به inference متصل نشده‌اند.
+- QuantStudio preview همچنان metadata-only است؛ Ct همچنان \`ct_use_permitted=false\` و FCNA extractor جدا از مدل باقی می‌ماند.
+
+پیش از تحویل بسته:
+\`\`\`bash
+python scripts/research_handoff_preflight.py
+python scripts/verify_lab_handoff_package.py
+\`\`\`
+هر دو ابزار باید PASS شوند. بسته باید پس از آخرین Commit بازسازی شود؛ ZIP ثبت‌کننده Commit قدیمی برای توزیع قابل قبول نیست.

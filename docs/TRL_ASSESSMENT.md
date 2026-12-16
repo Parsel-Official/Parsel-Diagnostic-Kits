@@ -161,3 +161,16 @@ The parser and endpoint passed 16 focused synthetic-fixture tests and Ruff check
 The official QuantStudio 3/5 export specification distinguishes unnormalized Raw Data filter-set fluorescence from Amplification Data Rn (normalized to passive reference) and optional Delta Rn (baseline-compensated). The preview API now returns the declared passive-reference dye and Amplification Data measurement-column names. The mapper documentation explicitly treats reporter/passive-reference division as a candidate transform, not a proven recreation of vendor Rn. No signal mapping or inference was enabled; overall TRL remains 4.
 
 Reference: Thermo Fisher Scientific, *QuantStudio Design and Analysis desktop Software Command-Line Application Guide*, MAN0010409, pp. 27–34: https://documents.thermofisher.com/TFS-Assets/LSG/manuals/MAN0010409_QuantStudio_CLA_UG.pdf
+
+
+## Dated update — 2026-12-16 FCNA method-convention audit and handoff controls
+
+A second public-data experiment compared four FCNA conventions on the same 480 artus HIV standard-dilution runs. The qpcR manual describes FCNA using log base 2, while the published qpcR R source calls natural-log log() and rounds MR/FCN before calculation. Natural-log increased MAE from 3.1344 to 3.9779 cycles for HIV and from 2.8029 to 3.5275 cycles for IC; rounding alone had negligible impact. This does not resolve feature equivalence and no candidate is connected to inference.
+
+Evidence: \`scripts/audit_hiv_maxratio_convention_variants.py\`, \`docs/evidence/hiv_maxratio_convention_comparison_2026-12-16.md\`, and the matching JSON.
+
+Two reusable engineering controls were added:
+- \`scripts/research_handoff_preflight.py\`: checks local research-model checksums, RUO boundaries, Ct prohibition, the expected empty diagnostic registry and unresolved QuantStudio/FCNA gates.
+- \`scripts/verify_lab_handoff_package.py\`: checks ZIP sidecar SHA-256, all internal manifest hashes, manifest coverage, absence of .env secrets, and source-commit identity.
+
+The overall product remains **TRL 4**. Main diagnostic artifact, physical QS5 export, exact signal semantics, FCNA method equivalence, independent reference cohort, approved acceptance criteria, relevant-environment execution, production deployment assurance, edge-target benchmark and independent sign-off remain unverified.

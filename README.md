@@ -177,3 +177,22 @@ The container image is Chainguard's maintained distribution of MinIO Server, not
 ## Research model runtime bundles
 
 Runtime model bundle packaging, checksum verification, API paths and smoke-test commands: [docs/RESEARCH_MODEL_BUNDLES_FA.md](docs/RESEARCH_MODEL_BUNDLES_FA.md).
+
+
+## Research handoff software preflight
+
+Run the software integrity preflight before creating a research handoff:
+
+\`\`\`bash
+python scripts/research_handoff_preflight.py
+\`\`\`
+
+It verifies research model checksums, Ct-use prohibition, the empty diagnostic registry's fail-closed boundary, and the non-inference QuantStudio preview. A PASS is not model validation, laboratory validation, production assurance, or TRL 5 certification.
+
+Verify the generated handoff ZIP, internal manifest, SHA-256 sidecar, absence of .env secrets, and source commit before distribution:
+
+\`\`\`bash
+python scripts/verify_lab_handoff_package.py
+\`\`\`
+
+Rebuild the package from the latest committed HEAD before distribution; a package that records an older commit is stale.
