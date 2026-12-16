@@ -1,9 +1,9 @@
 """Pydantic schemas for the API."""
 
 from datetime import date, datetime
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class HealthResponse(BaseModel):
@@ -166,6 +166,31 @@ class AuditLogResponse(BaseModel):
   detail_json: str | None = None
   entry_hash: str
   created_at: datetime | None = None
+
+
+class ResearchInferenceResponse(BaseModel):
+  module: Literal["QPCR-CURVE", "HIV-DILUTION"]
+  research_only: Literal[True] = True
+  diagnostic_use_permitted: Literal[False] = False
+  input_sha256: str = Field(pattern=r"^[0-9a-fA-F]{64}$")
+  intended_use: str
+  rows: list[dict[str, Any]]
+  ct_estimate_status: Literal["exploratory_not_validated"] | None = None
+  ct_use_permitted: Literal[False] | None = None
+
+  @model_validator(mode="after")
+  def validate_module_contract(self) -> "ResearchInferenceResponse":
+    if self.module == "QPCR-CURVE":
+      if self.intended_use != "research_only_qpcr_amplification_curve_analysis":
+        raise ValueError("QPCR-CURVE response has an invalid intended-use label")
+      if self.ct_estimate_status != "exploratory_not_validated" or self.ct_use_permitted is not False:
+        raise ValueError("QPCR-CURVE response must prohibit operational Ct use")
+    else:
+      if self.intended_use != "research_only_hiv_standard_dilution":
+        raise ValueError("HIV-DILUTION response has an invalid intended-use label")
+      if self.ct_estimate_status is not None or self.ct_use_permitted is not None:
+        raise ValueError("HIV-DILUTION response cannot contain qPCR Ct metadata")
+    return self
 
 
 class AuthLoginResponse(BaseModel):

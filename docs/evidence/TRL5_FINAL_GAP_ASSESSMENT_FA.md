@@ -118,11 +118,11 @@ Commit کد بررسی‌شده: `cfd422ca897a363c2b44d6c704b4433aefd6cb13`
 
 ### شواهد نرم‌افزار و زیرساخت
 
-آخرین baseline کد که همه کنترل‌های CI و زیرساخت آن تأیید شده‌اند، commit `8610f283865a8fbb033ea53e1c4f05bcd1a41da3` است:
+آخرین baseline کد که همه کنترل‌های CI و زیرساخت آن تأیید شده‌اند، commit `f220226bc849d999b5b661ee1644324ca10b58e5` است:
 
-- CI Run #208: **۲۱۶ تست موفق، ۲ تست Skip و ۱ هشدار غیرمسدودکننده**؛ Lint، ممیزی آرشیوهای عمومی، ممیزی آسیب‌پذیری وابستگی‌ها، تولید SBOM و Docker Build موفق شدند.
+- CI Run #209: **۲۱۶ تست موفق، ۲ تست Skip و ۱ هشدار غیرمسدودکننده**؛ Lint، ممیزی آرشیوهای عمومی، ممیزی آسیب‌پذیری وابستگی‌ها، تولید SBOM و Docker Build موفق شدند.
 - آزمون image داخل Docker، اجرای Python با UID 10001 و وجود migrationهای Alembic و داشبورد را تأیید کرد.
-- Infrastructure Integration Run #64 موفق شد: PostgreSQL، Redis، MinIO، API و Celery؛ migration 009 و آزمون downgrade/upgrade؛ Backup/Restore در PostgreSQL واقعی CI با ۲۶ جدول؛ و S3 object round-trip.
+- Infrastructure Integration Run #65 موفق شد: PostgreSQL، Redis، MinIO، API و Celery؛ migration 009 و آزمون downgrade/upgrade؛ Backup/Restore در PostgreSQL واقعی CI با ۲۶ جدول؛ و S3 object round-trip.
 
 تغییرات امنیتی اخیر:
 - خواندن/فهرست‌کردن دستگاه‌های Fleet، دریافت Manifest، تأیید مدل و دانلود مدل برای کاربران tenant به tenant/center احراز‌شده محدود شده‌اند؛ فیلترهای ارسالی کاربر منبع مجوز نیستند.
@@ -130,11 +130,12 @@ Commit کد بررسی‌شده: `cfd422ca897a363c2b44d6c704b4433aefd6cb13`
 - آزمون‌های منفی cross-tenant برای Fleet اضافه شده‌اند؛ آزمون‌های هدفمند محلی این مسیرها موفق بوده‌اند.
 - چرخه انتشار Fleet فقط tenant فعال را می‌پذیرد؛ rollout به بازه ۰ تا ۱۰۰ محدود شده و ACK فقط برای release منتشرشده و مجاز به tenant/device پذیرفته می‌شود.
 - دستگاه quarantined نمی‌تواند Manifest دریافت کند یا ACK بفرستد؛ checksum، شناسه‌ها و latency نیز در schema محدودیت قالب/دامنه دارند.
+- احراز هویت مستقیم دستگاه Edge هنوز پیاده‌سازی نشده است: device_token_hash ذخیره می‌شود اما در درخواست‌ها اعتبارسنجی نمی‌شود؛ در محیط غیرتوسعه، router مربوط به Fleet به platform admin محدود است. بنابراین عملیات device-to-server و چرخه چرخش token برای Production آماده نیست و نباید فعال تلقی شود.
 - مسیرهای عملیاتی فاقد row-level scope در محیط غیرتوسعه همچنان به platform admin محدودند؛ این یک baseline fail-closed است، نه اثبات آمادگی SaaS چندمستأجری کامل.
 
-CI Run #205 و Infrastructure Integration Run #61 نیز روی commit `262851ec97f138c7c71debafd6abb0be29e6a5f9` با موفقیت تکمیل شدند. اجرای CI بعدی، Run #208، baseline کد جدیدتر را با ۲۱۶ تست موفق تأیید کرد.
+CI Run #205 و Infrastructure Integration Run #61 روی commit `262851ec97f138c7c71debafd6abb0be29e6a5f9` موفق شدند. commit `8d9222df15c9f2edf15d744c239eab02d1597e4f` نیز با CI Run #210 و Infrastructure Integration Run #66 تأیید شد: ۲۱۶ تست موفق، ۲ تست Skip، Lint، ممیزی داده، ممیزی وابستگی/SBOM، Docker Build و یکپارچه‌سازی زیرساخت همگی موفق بودند.
 
-در commit بعدی `f220226bc849d999b5b661ee1644324ca10b58e5`، درصد rollout به مقدار صحیح محدود شد و Intended Use/پروتکل QPCR روشن کردند که Ct نسخه فعلی فقط اکتشافی است و از endpoint پذیرفته‌شده مطالعه خارج است. CI Run #209 و Infrastructure Integration Run #65 برای این commit در زمان ثبت این الحاقیه هنوز در حال اجرا هستند؛ نتیجه آن‌ها تا تکمیل همه jobها تأییدشده محسوب نمی‌شود.
+در commit `f220226bc849d999b5b661ee1644324ca10b58e5`، درصد rollout به مقدار صحیح محدود شد و Intended Use/پروتکل QPCR روشن کردند که Ct نسخه فعلی فقط اکتشافی است و از endpoint پذیرفته‌شده مطالعه خارج است. CI Run #209 و Infrastructure Integration Run #65 برای این commit نیز با موفقیت کامل شدند.
 
 ### پروتکل‌های مطالعه
 

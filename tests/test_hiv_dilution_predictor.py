@@ -110,3 +110,24 @@ def test_hiv_standard_predictor_loads_from_training_manifest(tmp_path, monkeypat
   predictor = hiv_dilution.HIVStandardPredictor.from_manifest(manifest_path)
 
   assert predictor.predict(_valid_records()).loc[0, "predicted_log10_conc"] == -2.5
+
+
+def test_hiv_standard_predictor_rejects_qpcr_curve_schema(tmp_path, monkeypatch):
+  model_path = tmp_path / "hiv-standard.joblib"
+  model_path.write_bytes(b"trusted-test-artifact")
+  digest = hashlib.sha256(model_path.read_bytes()).hexdigest()
+  monkeypatch.setattr(hiv_dilution.joblib, "load", lambda _: FakeStandardModel())
+  predictor = hiv_dilution.HIVStandardPredictor(model_path, digest)
+
+  qpcr_row = {
+    "type": "std",
+    "serial": "STD-001",
+    "run": "RUN-01",
+    "card": "CARD-1",
+    "dye": "FAM",
+    "position": "A1",
+  }
+  qpcr_row.update({f"Cyc{i}": float(i) for i in range(1, 41)})
+
+  with pytest.raises(hiv_dilution.HIVStandardModelError, match="Missing required HIV standard fields"):
+    predictor.predict(pd.DataFrame([qpcr_row]))

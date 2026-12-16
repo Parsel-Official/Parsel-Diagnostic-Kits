@@ -122,3 +122,173 @@ def test_manifest_path_accepts_files_inside_configured_model_directory(tmp_path,
     )
 
     assert research_models._manifest_path(str(manifest), "qPCR-CURVE") == manifest.resolve()
+
+
+def test_research_inference_response_schema_is_fail_closed():
+    from pydantic import ValidationError
+
+    from parsel_diagnostics.schemas import ResearchInferenceResponse
+
+    valid = ResearchInferenceResponse(
+        module="QPCR-CURVE",
+        input_sha256="a" * 64,
+        intended_use="research_only_qpcr_amplification_curve_analysis",
+        ct_estimate_status="exploratory_not_validated",
+        ct_use_permitted=False,
+        rows=[{"amplification_detected": True}],
+    )
+    assert valid.research_only is True
+    assert valid.diagnostic_use_permitted is False
+
+    with pytest.raises(ValidationError):
+        ResearchInferenceResponse(
+            module="QPCR-CURVE",
+            input_sha256="a" * 64,
+            intended_use="research_only_qpcr_amplification_curve_analysis",
+            diagnostic_use_permitted=True,
+            rows=[],
+        )
+
+    with pytest.raises(ValidationError):
+        ResearchInferenceResponse(
+            module="QPCR-CURVE",
+            input_sha256="not-a-sha",
+            intended_use="research_only_qpcr_amplification_curve_analysis",
+            rows=[],
+        )
+
+
+def test_research_inference_audit_records_explicit_module_id(monkeypatch):
+    captured = {}
+
+    class FakeAuditTrail:
+        def __init__(self, _db):
+            pass
+
+        def log(self, event, **kwargs):
+            captured["event"] = event
+            captured.update(kwargs)
+
+    monkeypatch.setattr(research_models, "AuditTrailService", FakeAuditTrail)
+    user = SimpleNamespace(id="user-1", email="operator@example.test", role="operator")
+
+    research_models._audit(
+        None,
+        user,
+        "research.qpcr_curve_inferred",
+        "a" * 64,
+        "QPCR-CURVE",
+        {"input_sha256": "a" * 64},
+    )
+
+    assert captured["detail"]["module_id"] == "QPCR-CURVE"
+    assert captured["resource_type"] == "research_inference"
+
+
+def test_research_inference_response_is_module_typed_and_non_diagnostic():
+  from pydantic import ValidationError
+
+  from parsel_diagnostics.schemas import ResearchInferenceResponse
+
+  qpcr = ResearchInferenceResponse(
+    module="QPCR-CURVE",
+    input_sha256="a" * 64,
+    intended_use="research_only_qpcr_amplification_curve_analysis",
+    ct_estimate_status="exploratory_not_validated",
+    ct_use_permitted=False,
+    rows=[{"amplification_detected": True}],
+  )
+  hiv = ResearchInferenceResponse(
+    module="HIV-DILUTION",
+    input_sha256="b" * 64,
+    intended_use="research_only_hiv_standard_dilution",
+    rows=[{"predicted_log10_conc": -2.5}],
+  )
+
+  assert qpcr.diagnostic_use_permitted is False
+  assert qpcr.ct_use_permitted is False
+  assert hiv.diagnostic_use_permitted is False
+  assert hiv.ct_estimate_status is None
+
+  with pytest.raises(ValidationError):
+    ResearchInferenceResponse(
+      module="HIV-DILUTION",
+      input_sha256="not-a-sha",
+      intended_use="research_only_hiv_standard_dilution",
+      rows=[],
+    )
+
+  with pytest.raises(ValidationError):
+    ResearchInferenceResponse(
+      module="QPCR-CURVE",
+      input_sha256="c" * 64,
+      intended_use="research_only_qpcr_amplification_curve_analysis",
+      diagnostic_use_permitted=True,
+      rows=[],
+    )
+
+
+  with pytest.raises(ValidationError, match="invalid intended-use"):
+    ResearchInferenceResponse(
+      module="QPCR-CURVE",
+      input_sha256="d" * 64,
+      intended_use="research_only_hiv_standard_dilution",
+      ct_estimate_status="exploratory_not_validated",
+      ct_use_permitted=False,
+      rows=[],
+    )
+
+  with pytest.raises(ValidationError, match="cannot contain qPCR Ct"):
+    ResearchInferenceResponse(
+      module="HIV-DILUTION",
+      input_sha256="e" * 64,
+      intended_use="research_only_hiv_standard_dilution",
+      ct_estimate_status="exploratory_not_validated",
+      ct_use_permitted=False,
+      rows=[],
+    )
+
+
+def test_research_audit_event_records_explicit_module_id(monkeypatch):
+  events = []
+
+  class FakeAuditTrail:
+    def __init__(self, db):
+      self.db = db
+
+    def log(self, event, **kwargs):
+      events.append((event, kwargs))
+
+  monkeypatch.setattr(research_models, "AuditTrailService", FakeAuditTrail)
+  user = SimpleNamespace(
+    id="user-1",
+    email="researcher@example.test",
+    role="admin",
+  )
+
+  research_models._audit(
+    db=None,
+    user=user,
+    event="research.qpcr_curve_inferred",
+    resource_id="a" * 64,
+    module_id="QPCR-CURVE",
+    detail={"input_sha256": "a" * 64},
+  )
+
+  assert events[0][1]["detail"]["module_id"] == "QPCR-CURVE"
+  assert events[0][1]["detail"]["input_sha256"] == "a" * 64
+
+
+def test_research_response_rows_convert_non_finite_values_to_json_null():
+  frame = pd.DataFrame({
+    "predicted_ct": [23.4, float("nan"), float("inf")],
+    "status": ["valid", None, "invalid"],
+  })
+
+  records = research_models._records_for_response(frame)
+
+  assert records == [
+    {"predicted_ct": 23.4, "status": "valid"},
+    {"predicted_ct": None, "status": None},
+    {"predicted_ct": None, "status": "invalid"},
+  ]

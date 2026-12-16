@@ -123,7 +123,9 @@ def test_qpcr_curve_predictor_loads_from_training_manifest(tmp_path, monkeypatch
   manifest_path = tmp_path / "manifest.json"
   manifest_path.write_text(
     json.dumps({
-      "intended_use": "research_only_amplification_curve_analysis_and_ct_estimation",
+      "intended_use": "research_only_amplification_curve_analysis",
+      "ct_estimate_status": "exploratory_not_validated",
+      "ct_use_permitted": False,
       "classifier_threshold_default": 0.5,
       "model_artifacts": {
         "amplification_classifier": {
@@ -149,3 +151,68 @@ def test_qpcr_curve_predictor_loads_from_training_manifest(tmp_path, monkeypatch
 
   assert predictor.threshold == 0.5
   assert predictor.predict(_records()).loc[0, "amplification_detected"]
+
+
+def test_qpcr_curve_parser_rejects_hiv_standard_schema():
+  from parsel_diagnostics.ml.qpcr_curve import QPCRCurveModelError, QPCRCurvePredictor
+
+  hiv_row = {
+    "type": "std",
+    "serial": "STD-001",
+    "run": "RUN-01",
+    "cq_HIV": 28.1,
+    "mr_HIV": 0.92,
+    "fcna_HIV": 1.1,
+    "cq_IC": 24.3,
+    "mr_IC": 0.88,
+    "fcna_IC": 0.9,
+  }
+  with pytest.raises(QPCRCurveModelError, match="Missing qPCR curve fields"):
+    QPCRCurvePredictor._prepare_curves(pd.DataFrame([hiv_row]))
+
+
+def test_qpcr_curve_predictor_rejects_hiv_standard_schema(tmp_path, monkeypatch):
+  predictor = _predictor(tmp_path, monkeypatch)
+  hiv_row = {
+    "type": "std",
+    "serial": "STD-001",
+    "run": "RUN-01",
+    "cq_HIV": 28.1,
+    "mr_HIV": 0.92,
+    "fcna_HIV": 1.1,
+    "cq_IC": 24.3,
+    "mr_IC": 0.88,
+    "fcna_IC": 0.9,
+  }
+
+  with pytest.raises(qpcr_curve.QPCRCurveModelError, match="Missing qPCR curve fields"):
+    predictor.predict(pd.DataFrame([hiv_row]))
+
+
+def test_qpcr_manifest_rejects_operational_ct_permission(tmp_path):
+  classifier_path = tmp_path / "classifier.joblib"
+  regressor_path = tmp_path / "ct-regressor.joblib"
+  classifier_path.write_bytes(b"manifest-pinned-classifier")
+  regressor_path.write_bytes(b"manifest-pinned-regressor")
+  manifest_path = tmp_path / "manifest.json"
+  manifest_path.write_text(
+    json.dumps({
+      "intended_use": "research_only_amplification_curve_analysis",
+      "ct_estimate_status": "exploratory_not_validated",
+      "ct_use_permitted": True,
+      "model_artifacts": {
+        "amplification_classifier": {
+          "file": classifier_path.name,
+          "sha256": hashlib.sha256(classifier_path.read_bytes()).hexdigest(),
+        },
+        "ct_regressor": {
+          "file": regressor_path.name,
+          "sha256": hashlib.sha256(regressor_path.read_bytes()).hexdigest(),
+        },
+      },
+    }),
+    encoding="utf-8",
+  )
+
+  with pytest.raises(qpcr_curve.QPCRCurveModelError, match="prohibit operational use"):
+    qpcr_curve.QPCRCurvePredictor.from_manifest(manifest_path)

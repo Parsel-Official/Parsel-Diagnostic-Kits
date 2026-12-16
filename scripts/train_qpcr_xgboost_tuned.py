@@ -133,7 +133,9 @@ def main():
       classifier_threshold_selected_on_training_oof=float(threshold),
       split="GroupShuffleSplit(test_size=0.20, random_state=42), grouped by card",
       training_validation="3-fold GroupKFold within training partition only",
-      intended_use="research_only_amplification_curve_analysis_and_ct_estimation",
+      intended_use="research_only_amplification_curve_analysis",
+      ct_estimate_status="exploratory_not_validated",
+      ct_use_permitted=False,
       limitations=[
         "Amplification truth is not a disease diagnosis.",
         "The selected threshold is research-only, not a clinical cutoff.",

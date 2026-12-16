@@ -6,6 +6,7 @@ import hashlib
 from io import BytesIO
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy.orm import Session
@@ -17,6 +18,7 @@ from parsel_diagnostics.core.rbac import Permission
 from parsel_diagnostics.ml.hiv_dilution import HIVStandardModelError, HIVStandardPredictor
 from parsel_diagnostics.ml.qpcr_curve import QPCRCurveModelError, QPCRCurvePredictor
 from parsel_diagnostics.services.audit_trail import AuditTrailService
+from parsel_diagnostics.schemas import ResearchInferenceResponse
 
 router = APIRouter(prefix="/research-models")
 MAX_ROWS = 10_000
@@ -55,11 +57,24 @@ async def _read_csv_upload(file: UploadFile) -> tuple[pd.DataFrame, str]:
     return frame, digest
 
 
+def _records_for_response(frame: pd.DataFrame) -> list[dict]:
+    """Convert non-finite numeric outputs to JSON nulls before response validation."""
+    records = frame.to_dict(orient="records")
+    for row in records:
+        for key, value in row.items():
+            if pd.isna(value) or (
+                isinstance(value, (float, np.floating)) and not np.isfinite(value)
+            ):
+                row[key] = None
+    return records
+
+
 def _audit(
     db: Session,
     user: CurrentUser,
     event: str,
     resource_id: str,
+    module_id: str,
     detail: dict,
 ) -> None:
     AuditTrailService(db).log(
@@ -69,11 +84,15 @@ def _audit(
         actor_role=user.role,
         resource_type="research_inference",
         resource_id=resource_id,
-        detail=detail,
+        detail={**detail, "module_id": module_id},
     )
 
 
-@router.post("/qpcr-curve")
+@router.post(
+    "/qpcr-curve",
+    response_model=ResearchInferenceResponse,
+    response_model_exclude_none=True,
+)
 async def infer_qpcr_curve(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
@@ -89,7 +108,7 @@ async def infer_qpcr_curve(
         raise HTTPException(status_code=422, detail=f"qPCR research inference rejected: {exc}") from exc
 
     _audit(
-        db, user, "research.qpcr_curve_inferred", input_sha256,
+        db, user, "research.qpcr_curve_inferred", input_sha256, "QPCR-CURVE",
         {
             "input_sha256": input_sha256,
             "rows": len(result),
@@ -103,11 +122,18 @@ async def infer_qpcr_curve(
         "research_only": True,
         "diagnostic_use_permitted": False,
         "input_sha256": input_sha256,
-        "rows": result.to_dict(orient="records"),
+        "intended_use": "research_only_qpcr_amplification_curve_analysis",
+        "ct_estimate_status": "exploratory_not_validated",
+        "ct_use_permitted": False,
+        "rows": _records_for_response(result),
     }
 
 
-@router.post("/hiv-dilution")
+@router.post(
+    "/hiv-dilution",
+    response_model=ResearchInferenceResponse,
+    response_model_exclude_none=True,
+)
 async def infer_hiv_standard_dilution(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
@@ -123,7 +149,7 @@ async def infer_hiv_standard_dilution(
         raise HTTPException(status_code=422, detail=f"HIV standard research inference rejected: {exc}") from exc
 
     _audit(
-        db, user, "research.hiv_standard_inferred", input_sha256,
+        db, user, "research.hiv_standard_inferred", input_sha256, "HIV-DILUTION",
         {
             "input_sha256": input_sha256,
             "rows": len(result),
@@ -136,5 +162,6 @@ async def infer_hiv_standard_dilution(
         "research_only": True,
         "diagnostic_use_permitted": False,
         "input_sha256": input_sha256,
-        "rows": result.to_dict(orient="records"),
+        "intended_use": "research_only_hiv_standard_dilution",
+        "rows": _records_for_response(result),
     }

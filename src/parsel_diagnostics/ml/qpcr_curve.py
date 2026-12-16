@@ -85,8 +85,12 @@ class QPCRCurvePredictor:
       selected_threshold = (
         manifest.get("classifier_threshold_default", 0.5) if threshold is None else threshold
       )
-      if not str(manifest.get("intended_use", "")).startswith("research_only_"):
-        raise QPCRCurveModelError("Manifest intended-use scope is not research-only")
+      if manifest.get("intended_use") != "research_only_amplification_curve_analysis":
+        raise QPCRCurveModelError("Manifest intended-use scope must be amplification analysis only")
+      if manifest.get("ct_estimate_status") != "exploratory_not_validated":
+        raise QPCRCurveModelError("Ct estimator must be explicitly marked exploratory and not validated")
+      if manifest.get("ct_use_permitted") is not False:
+        raise QPCRCurveModelError("Manifest must prohibit operational use of Ct estimates")
     except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
       if isinstance(exc, QPCRCurveModelError):
         raise
