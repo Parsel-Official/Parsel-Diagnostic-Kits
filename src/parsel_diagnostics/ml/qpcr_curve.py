@@ -11,6 +11,7 @@ import joblib
 import numpy as np
 import pandas as pd
 
+QPCR_PREPROCESSING_VERSION = "qpcr-curve-min-shift-plus-one-v1"
 QPCR_CYCLE_FEATURES = tuple(f"Cyc{i}" for i in range(1, 41))
 QPCR_CURVE_METADATA = ("card", "dye", "position")
 
@@ -91,6 +92,12 @@ class QPCRCurvePredictor:
         raise QPCRCurveModelError("Ct estimator must be explicitly marked exploratory and not validated")
       if manifest.get("ct_use_permitted") is not False:
         raise QPCRCurveModelError("Manifest must prohibit operational use of Ct estimates")
+      if manifest.get("preprocessing_version") != QPCR_PREPROCESSING_VERSION:
+        raise QPCRCurveModelError("Unsupported or missing qPCR preprocessing version")
+      if manifest.get("features") != list(QPCR_CYCLE_FEATURES):
+        raise QPCRCurveModelError("Manifest qPCR feature order does not match the 40-cycle schema")
+      if manifest.get("normalization") != "curve - min(curve) + 1":
+        raise QPCRCurveModelError("Manifest qPCR normalization does not match the pinned preprocessing")
     except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
       if isinstance(exc, QPCRCurveModelError):
         raise
@@ -156,5 +163,6 @@ class QPCRCurvePredictor:
     result["classifier_threshold"] = self.threshold
     result["ct_estimate_status"] = "exploratory_not_validated"
     result["ct_use_permitted"] = False
+    result["preprocessing_version"] = QPCR_PREPROCESSING_VERSION
     result["intended_use"] = "research_only_qpcr_amplification_curve_analysis"
     return result

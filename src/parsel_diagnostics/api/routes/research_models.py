@@ -114,6 +114,7 @@ async def infer_qpcr_curve(
             "rows": len(result),
             "classifier_sha256": predictor.classifier_sha256,
             "ct_regressor_sha256": predictor.ct_regressor_sha256,
+            "preprocessing_version": predictor.preprocessing_version,
             "intended_use": "research_only_qpcr_amplification_curve_analysis",
         },
     )
@@ -125,6 +126,7 @@ async def infer_qpcr_curve(
         "intended_use": "research_only_qpcr_amplification_curve_analysis",
         "ct_estimate_status": "exploratory_not_validated",
         "ct_use_permitted": False,
+        "preprocessing_version": predictor.preprocessing_version,
         "rows": _records_for_response(result),
     }
 
@@ -154,6 +156,7 @@ async def infer_hiv_standard_dilution(
             "input_sha256": input_sha256,
             "rows": len(result),
             "model_sha256": predictor.model_sha256,
+            "preprocessing_version": predictor.preprocessing_version,
             "intended_use": "research_only_hiv_standard_dilution",
         },
     )
@@ -163,5 +166,6 @@ async def infer_hiv_standard_dilution(
         "diagnostic_use_permitted": False,
         "input_sha256": input_sha256,
         "intended_use": "research_only_hiv_standard_dilution",
+        "preprocessing_version": predictor.preprocessing_version,
         "rows": _records_for_response(result),
     }

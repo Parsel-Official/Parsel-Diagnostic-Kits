@@ -129,6 +129,7 @@ def main():
           sha256=hashlib.sha256(regressor_path.read_bytes()).hexdigest())),
       features=C,
       normalization="curve - min(curve) + 1",
+      preprocessing_version="qpcr-curve-min-shift-plus-one-v1",
       classifier_threshold_default=0.50,
       classifier_threshold_selected_on_training_oof=float(threshold),
       split="GroupShuffleSplit(test_size=0.20, random_state=42), grouped by card",

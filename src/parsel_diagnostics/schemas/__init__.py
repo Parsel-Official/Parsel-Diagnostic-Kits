@@ -174,6 +174,10 @@ class ResearchInferenceResponse(BaseModel):
   diagnostic_use_permitted: Literal[False] = False
   input_sha256: str = Field(pattern=r"^[0-9a-fA-F]{64}$")
   intended_use: str
+  preprocessing_version: Literal[
+    "qpcr-curve-min-shift-plus-one-v1",
+    "hiv-standard-median-impute-indicator-v1",
+  ]
   rows: list[dict[str, Any]]
   ct_estimate_status: Literal["exploratory_not_validated"] | None = None
   ct_use_permitted: Literal[False] | None = None
@@ -185,11 +189,15 @@ class ResearchInferenceResponse(BaseModel):
         raise ValueError("QPCR-CURVE response has an invalid intended-use label")
       if self.ct_estimate_status != "exploratory_not_validated" or self.ct_use_permitted is not False:
         raise ValueError("QPCR-CURVE response must prohibit operational Ct use")
+      if self.preprocessing_version != "qpcr-curve-min-shift-plus-one-v1":
+        raise ValueError("QPCR-CURVE response has an unsupported preprocessing version")
     else:
       if self.intended_use != "research_only_hiv_standard_dilution":
         raise ValueError("HIV-DILUTION response has an invalid intended-use label")
       if self.ct_estimate_status is not None or self.ct_use_permitted is not None:
         raise ValueError("HIV-DILUTION response cannot contain qPCR Ct metadata")
+      if self.preprocessing_version != "hiv-standard-median-impute-indicator-v1":
+        raise ValueError("HIV-DILUTION response has an unsupported preprocessing version")
     return self
 
 

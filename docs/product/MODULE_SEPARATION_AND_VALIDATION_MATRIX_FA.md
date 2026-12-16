@@ -34,14 +34,14 @@ Parsel دو ماژول مستقل دارد. استقلال صرفاً در سط�
 
 | سطح | الزام |
 |---|---|
-| API | endpointهای inference مجزای /research-models/qpcr-curve و /research-models/hiv-dilution ایجاد شده‌اند؛ ورودی فعلی CSV و validatorهای اختصاصی predictor است. Pydantic response schema محدود و module-typed اضافه شده است؛ قرارداد typed برای ردیف‌های ورودی، preprocessing version در پاسخ و اتصال end-to-end به workflow import هنوز باز است. |
+| API | endpointهای inference مجزای /research-models/qpcr-curve و /research-models/hiv-dilution ایجاد شده‌اند؛ ورودی فعلی CSV و validatorهای اختصاصی predictor است. Pydantic response schema محدود و module-typed اضافه شده و preprocessing_version را برمی‌گرداند؛ قرارداد typed برای ردیف‌های ورودی و اتصال end-to-end به workflow import هنوز باز است. |
 | ورودی | schema و validator جدا؛ داده HIV استاندارد نباید به parser منحنی qPCR وارد شود و بالعکس. |
 | preprocessing | نسخه و checksum مستقل برای هر ماژول؛ تغییر preprocessing نیازمند نسخه جدید است. |
 | مدل | artifact، checksum، metadata، feature list و dataset manifest مجزا. |
 | registry | namespace و lifecycle مستقل؛ مدل یک ماژول امکان promotion یا validation در ماژول دیگر را نداشته باشد. |
 | validation | protocol ID، holdout manifest، reference method و acceptance criteria مستقل. |
 | خروجی | نام ماژول، intended use، model version، preprocessing version، status و محدودیت استفاده در هر نتیجه ثبت شود. |
-| audit | eventهای مجزا برای هر ماژول، فیلد صریح module_id، source hash و model hash ثبت می‌شوند؛ ردیابی یکپارچه preprocessing/manifest در کل workflow هنوز نیازمند تکمیل است. |
+| audit | eventهای مجزا برای هر ماژول، فیلدهای module_id، source hash، model hash و preprocessing_version ثبت می‌شوند؛ ردیابی end-to-end از import تا artifact/storage هنوز نیازمند تکمیل است. |
 | گزارش | دو template مستقل با عنوان، واحدها، معیارها و هشدارهای مربوط به همان ماژول. |
 | امنیت | tenant/role controls و access log برای هر دو؛ داده خام حداقلی و مستعارشده. |
 
@@ -107,13 +107,13 @@ Parsel دو ماژول مستقل دارد. استقلال صرفاً در سط�
 - [x] مسیرهای /ml/evaluate و /ml/evaluate-pilot در production مسدود شدند؛ در محیط غیرproduction ارزیابی grouped out-of-fold ارائه می‌کنند و به‌عنوان اعتبارسنجی مستقل محیط هدف یا مجوز sign-off محسوب نمی‌شوند.
 - [x] مسیر data_path در endpointهای ML به دایرکتوری application data محدود شد و مسیرهای خارج از آن رد می‌شوند؛ استفاده از dataset ID ثبت‌شده به‌جای filesystem path همچنان به‌عنوان بهبود بعدی باقی است.
 - [~] endpoint پژوهشی مستقل HIV-DILUTION و response schema محدود اضافه شد؛ predictor فقط type=std را می‌پذیرد و ukn/ntc/نمونه بیمار را رد می‌کند. typed schema برای ردیف‌های ورودی و deployment config مستقل هنوز باز است.
-- [x] سرویس inference مستقل HIV-DILUTION اضافه شد: فقط type=std را می‌پذیرد، مدل را با SHA-256 کامل pin می‌کند، feature count را کنترل می‌کند و خروجی را با برچسب research-only برمی‌گرداند. loader از manifest تولیدشده توسط اسکریپت آموزش استفاده می‌کند؛ endpoint عمومی و deployment config آن هنوز پیاده‌سازی نشده‌اند.
+- [x] سرویس و endpoint مستقل HIV-DILUTION اضافه شد: فقط type=std را می‌پذیرد، مدل و preprocessing_version را از manifest pin می‌کند، feature count را کنترل می‌کند و خروجی را با برچسب research-only برمی‌گرداند. endpoint با مجوز ML_MANAGE محافظت می‌شود و در production دروازه دسترسی admin-only دارد؛ deployment config مستقل هنوز باز است.
 - [~] endpoint پژوهشی مستقل QPCR-CURVE و response schema محدود اضافه شد و از manifest/model جداگانه استفاده می‌کند؛ typed schema برای ردیف‌های ورودی و اتصال end-to-end آن به workflow import هنوز باز است.
 - [x] سرویس inference مستقل QPCR-CURVE اضافه شد: دو artifact جداگانه classifier و Ct regressor با SHA-256 pin می‌شوند؛ اسکریپت آموزش manifest شامل hash هر دو artifact تولید می‌کند؛ loader از manifest استفاده می‌کند؛ ورودی 40 چرخه‌ای و metadata لازم اعتبارسنجی می‌شود؛ خروجی صرفاً amplification probability/flag و Ct پژوهشی است، نه تشخیص بیماری.
 - [x] تست منفی cross-module در هر دو جهت اضافه شد: HIV-DILUTION ردیف‌های منحنی qPCR و QPCR-CURVE ردیف‌های استاندارد HIV را رد می‌کنند.
 - [x] مسیر آموزش classifier اکنون artifact را روی partition آموزش می‌دهد و همان artifact را فقط روی partition نگه‌داشته‌شده ارزیابی می‌کند؛ مبنای خروجی به‌صراحت holdout ثبت می‌شود. endpointهای ارزیابی عمومی نیز از grouped out-of-fold استفاده می‌کنند و در production غیرفعال‌اند.
-- [x] تست‌های loader/predictor برای manifest، checksum artifact و ناسازگاری featureها در سطح هر ماژول اضافه شده‌اند؛ آزمون سازگاری cross-module و preprocessing version هنوز باز است.
-- [~] module_id صریح، source hash و model hash در audit detail ثبت می‌شوند و تست واحد module_id افزوده شده است؛ ثبت preprocessing version و end-to-end audit trace هنوز باز است.
+- [x] تست‌های loader/predictor برای manifest، checksum artifact، preprocessing_version و ناسازگاری featureها در سطح هر ماژول اضافه شده‌اند؛ تست‌های منفی cross-module نیز در هر دو جهت وجود دارند.
+- [x] module_id، source hash، model hash و preprocessing_version در audit detail ثبت می‌شوند و تست واحد برای module_id وجود دارد؛ end-to-end audit trace از import تا artifact/storage هنوز باز است.
 - [ ] افزودن integration tests با object storage و database واقعی در staging.
 
 ## 8. تصمیم فعلی

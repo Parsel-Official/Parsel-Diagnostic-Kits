@@ -15,6 +15,7 @@ import joblib
 import numpy as np
 import pandas as pd
 
+HIV_STANDARD_PREPROCESSING_VERSION = "hiv-standard-median-impute-indicator-v1"
 HIV_STANDARD_FEATURES = (
   "cq_HIV",
   "mr_HIV",
@@ -45,6 +46,7 @@ class HIVStandardPredictor:
       raise HIVStandardModelError("HIV standard-dilution model checksum mismatch")
 
     self.model_sha256 = digest
+    self.preprocessing_version = HIV_STANDARD_PREPROCESSING_VERSION
     self.model = joblib.load(self.model_path)
     model_features = getattr(self.model, "n_features_in_", len(HIV_STANDARD_FEATURES))
     if model_features != len(HIV_STANDARD_FEATURES):
@@ -64,6 +66,10 @@ class HIVStandardPredictor:
         raise HIVStandardModelError("Model artifact path must remain inside the manifest directory")
       if "standard dilution" not in str(manifest.get("task", "")).casefold():
         raise HIVStandardModelError("Manifest task is not an HIV standard-dilution model")
+      if manifest.get("preprocessing_version") != HIV_STANDARD_PREPROCESSING_VERSION:
+        raise HIVStandardModelError("Unsupported or missing HIV standard preprocessing version")
+      if manifest.get("features") != list(HIV_STANDARD_FEATURES):
+        raise HIVStandardModelError("Manifest HIV feature order does not match the standard-dilution schema")
       return cls(model_path, manifest["model_sha256"])
     except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
       if isinstance(exc, HIVStandardModelError):
@@ -100,5 +106,6 @@ class HIVStandardPredictor:
     result = records.loc[:, ["serial", "run"]].copy()
     result["predicted_log10_conc"] = predictions
     result["model_sha256"] = self.model_sha256
+    result["preprocessing_version"] = self.preprocessing_version
     result["intended_use"] = "research_only_hiv_standard_dilution"
     return result

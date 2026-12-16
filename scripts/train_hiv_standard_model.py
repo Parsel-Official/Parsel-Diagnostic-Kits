@@ -27,6 +27,7 @@ from sklearn.pipeline import Pipeline
 
 ROOT = Path(__file__).resolve().parents[1]
 FEATURES = ["cq_HIV", "mr_HIV", "fcna_HIV", "cq_IC", "mr_IC", "fcna_IC"]
+PREPROCESSING_VERSION = "hiv-standard-median-impute-indicator-v1"
 TARGET = "conc_given"
 GROUP = "run"
 
@@ -143,6 +144,8 @@ def write_outputs(
         "source_hashes": source_hashes,
         "model_file": model_path.name,
         "model_sha256": hashlib.sha256(model_path.read_bytes()).hexdigest(),
+        "preprocessing_version": PREPROCESSING_VERSION,
+        "features": FEATURES,
         "environment": {
             "python": platform.python_version(),
             "pandas": pd.__version__,

@@ -14,5 +14,14 @@
     "joblib": "1.5.3"
   },
   "model_file": "model.joblib",
-  "task": "research-only regression of log10(conc_given) for standard dilution samples"
+  "task": "research-only regression of log10(conc_given) for standard dilution samples",
+  "preprocessing_version": "hiv-standard-median-impute-indicator-v1",
+  "features": [
+    "cq_HIV",
+    "mr_HIV",
+    "fcna_HIV",
+    "cq_IC",
+    "mr_IC",
+    "fcna_IC"
+  ]
 }

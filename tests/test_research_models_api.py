@@ -133,6 +133,7 @@ def test_research_inference_response_schema_is_fail_closed():
         module="QPCR-CURVE",
         input_sha256="a" * 64,
         intended_use="research_only_qpcr_amplification_curve_analysis",
+        preprocessing_version="qpcr-curve-min-shift-plus-one-v1",
         ct_estimate_status="exploratory_not_validated",
         ct_use_permitted=False,
         rows=[{"amplification_detected": True}],
@@ -145,6 +146,7 @@ def test_research_inference_response_schema_is_fail_closed():
             module="QPCR-CURVE",
             input_sha256="a" * 64,
             intended_use="research_only_qpcr_amplification_curve_analysis",
+            preprocessing_version="qpcr-curve-min-shift-plus-one-v1",
             diagnostic_use_permitted=True,
             rows=[],
         )
@@ -194,6 +196,7 @@ def test_research_inference_response_is_module_typed_and_non_diagnostic():
     module="QPCR-CURVE",
     input_sha256="a" * 64,
     intended_use="research_only_qpcr_amplification_curve_analysis",
+    preprocessing_version="qpcr-curve-min-shift-plus-one-v1",
     ct_estimate_status="exploratory_not_validated",
     ct_use_permitted=False,
     rows=[{"amplification_detected": True}],
@@ -202,6 +205,7 @@ def test_research_inference_response_is_module_typed_and_non_diagnostic():
     module="HIV-DILUTION",
     input_sha256="b" * 64,
     intended_use="research_only_hiv_standard_dilution",
+    preprocessing_version="hiv-standard-median-impute-indicator-v1",
     rows=[{"predicted_log10_conc": -2.5}],
   )
 
@@ -215,6 +219,7 @@ def test_research_inference_response_is_module_typed_and_non_diagnostic():
       module="HIV-DILUTION",
       input_sha256="not-a-sha",
       intended_use="research_only_hiv_standard_dilution",
+      preprocessing_version="hiv-standard-median-impute-indicator-v1",
       rows=[],
     )
 
@@ -223,6 +228,7 @@ def test_research_inference_response_is_module_typed_and_non_diagnostic():
       module="QPCR-CURVE",
       input_sha256="c" * 64,
       intended_use="research_only_qpcr_amplification_curve_analysis",
+      preprocessing_version="qpcr-curve-min-shift-plus-one-v1",
       diagnostic_use_permitted=True,
       rows=[],
     )
@@ -233,6 +239,7 @@ def test_research_inference_response_is_module_typed_and_non_diagnostic():
       module="QPCR-CURVE",
       input_sha256="d" * 64,
       intended_use="research_only_hiv_standard_dilution",
+      preprocessing_version="hiv-standard-median-impute-indicator-v1",
       ct_estimate_status="exploratory_not_validated",
       ct_use_permitted=False,
       rows=[],
@@ -243,6 +250,7 @@ def test_research_inference_response_is_module_typed_and_non_diagnostic():
       module="HIV-DILUTION",
       input_sha256="e" * 64,
       intended_use="research_only_hiv_standard_dilution",
+      preprocessing_version="hiv-standard-median-impute-indicator-v1",
       ct_estimate_status="exploratory_not_validated",
       ct_use_permitted=False,
       rows=[],
@@ -292,3 +300,20 @@ def test_research_response_rows_convert_non_finite_values_to_json_null():
     {"predicted_ct": None, "status": None},
     {"predicted_ct": None, "status": "invalid"},
   ]
+
+
+def test_research_response_rejects_preprocessing_version_from_other_module():
+  from pydantic import ValidationError
+
+  from parsel_diagnostics.schemas import ResearchInferenceResponse
+
+  with pytest.raises(ValidationError, match="unsupported preprocessing version"):
+    ResearchInferenceResponse(
+      module="QPCR-CURVE",
+      input_sha256="f" * 64,
+      intended_use="research_only_qpcr_amplification_curve_analysis",
+      preprocessing_version="hiv-standard-median-impute-indicator-v1",
+      ct_estimate_status="exploratory_not_validated",
+      ct_use_permitted=False,
+      rows=[],
+    )

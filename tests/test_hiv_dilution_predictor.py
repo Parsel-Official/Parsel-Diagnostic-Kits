@@ -102,6 +102,8 @@ def test_hiv_standard_predictor_loads_from_training_manifest(tmp_path, monkeypat
       "task": "research-only regression of log10(conc_given) for standard dilution samples",
       "model_file": "model.joblib",
       "model_sha256": digest,
+      "preprocessing_version": hiv_dilution.HIV_STANDARD_PREPROCESSING_VERSION,
+      "features": list(hiv_dilution.HIV_STANDARD_FEATURES),
     }),
     encoding="utf-8",
   )
@@ -109,7 +111,9 @@ def test_hiv_standard_predictor_loads_from_training_manifest(tmp_path, monkeypat
 
   predictor = hiv_dilution.HIVStandardPredictor.from_manifest(manifest_path)
 
-  assert predictor.predict(_valid_records()).loc[0, "predicted_log10_conc"] == -2.5
+  result = predictor.predict(_valid_records())
+  assert result.loc[0, "predicted_log10_conc"] == -2.5
+  assert result.loc[0, "preprocessing_version"] == hiv_dilution.HIV_STANDARD_PREPROCESSING_VERSION
 
 
 def test_hiv_standard_predictor_rejects_qpcr_curve_schema(tmp_path, monkeypatch):
@@ -131,3 +135,43 @@ def test_hiv_standard_predictor_rejects_qpcr_curve_schema(tmp_path, monkeypatch)
 
   with pytest.raises(hiv_dilution.HIVStandardModelError, match="Missing required HIV standard fields"):
     predictor.predict(pd.DataFrame([qpcr_row]))
+
+
+def test_hiv_manifest_rejects_unknown_preprocessing_version(tmp_path):
+  model_path = tmp_path / "model.joblib"
+  model_path.write_bytes(b"manifest-pinned-model")
+  manifest_path = tmp_path / "manifest.json"
+  manifest_path.write_text(
+    json.dumps({
+      "task": "research-only regression of log10(conc_given) for standard dilution samples",
+      "model_file": "model.joblib",
+      "model_sha256": hashlib.sha256(model_path.read_bytes()).hexdigest(),
+      "preprocessing_version": "unknown-version",
+      "features": list(hiv_dilution.HIV_STANDARD_FEATURES),
+    }),
+    encoding="utf-8",
+  )
+
+  with pytest.raises(hiv_dilution.HIVStandardModelError, match="preprocessing version"):
+    hiv_dilution.HIVStandardPredictor.from_manifest(manifest_path)
+
+
+def test_hiv_manifest_rejects_reordered_feature_contract(tmp_path):
+  model_path = tmp_path / "model.joblib"
+  model_path.write_bytes(b"manifest-pinned-model")
+  features = list(hiv_dilution.HIV_STANDARD_FEATURES)
+  features[0], features[1] = features[1], features[0]
+  manifest_path = tmp_path / "manifest.json"
+  manifest_path.write_text(
+    json.dumps({
+      "task": "research-only regression of log10(conc_given) for standard dilution samples",
+      "model_file": "model.joblib",
+      "model_sha256": hashlib.sha256(model_path.read_bytes()).hexdigest(),
+      "preprocessing_version": hiv_dilution.HIV_STANDARD_PREPROCESSING_VERSION,
+      "features": features,
+    }),
+    encoding="utf-8",
+  )
+
+  with pytest.raises(hiv_dilution.HIVStandardModelError, match="feature order"):
+    hiv_dilution.HIVStandardPredictor.from_manifest(manifest_path)

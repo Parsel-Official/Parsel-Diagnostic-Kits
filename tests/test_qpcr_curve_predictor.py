@@ -126,6 +126,9 @@ def test_qpcr_curve_predictor_loads_from_training_manifest(tmp_path, monkeypatch
       "intended_use": "research_only_amplification_curve_analysis",
       "ct_estimate_status": "exploratory_not_validated",
       "ct_use_permitted": False,
+      "preprocessing_version": "qpcr-curve-min-shift-plus-one-v1",
+      "features": list(qpcr_curve.QPCR_CYCLE_FEATURES),
+      "normalization": "curve - min(curve) + 1",
       "classifier_threshold_default": 0.5,
       "model_artifacts": {
         "amplification_classifier": {
@@ -200,6 +203,9 @@ def test_qpcr_manifest_rejects_operational_ct_permission(tmp_path):
       "intended_use": "research_only_amplification_curve_analysis",
       "ct_estimate_status": "exploratory_not_validated",
       "ct_use_permitted": True,
+      "preprocessing_version": "qpcr-curve-min-shift-plus-one-v1",
+      "features": list(qpcr_curve.QPCR_CYCLE_FEATURES),
+      "normalization": "curve - min(curve) + 1",
       "model_artifacts": {
         "amplification_classifier": {
           "file": classifier_path.name,
@@ -215,4 +221,68 @@ def test_qpcr_manifest_rejects_operational_ct_permission(tmp_path):
   )
 
   with pytest.raises(qpcr_curve.QPCRCurveModelError, match="prohibit operational use"):
+    qpcr_curve.QPCRCurvePredictor.from_manifest(manifest_path)
+
+
+def test_qpcr_manifest_rejects_unknown_preprocessing_version(tmp_path):
+  classifier_path = tmp_path / "classifier.joblib"
+  regressor_path = tmp_path / "ct-regressor.joblib"
+  classifier_path.write_bytes(b"manifest-pinned-classifier")
+  regressor_path.write_bytes(b"manifest-pinned-regressor")
+  manifest_path = tmp_path / "manifest.json"
+  manifest_path.write_text(
+    json.dumps({
+      "intended_use": "research_only_amplification_curve_analysis",
+      "ct_estimate_status": "exploratory_not_validated",
+      "ct_use_permitted": False,
+      "preprocessing_version": "unknown-version",
+      "model_artifacts": {
+        "amplification_classifier": {
+          "file": classifier_path.name,
+          "sha256": hashlib.sha256(classifier_path.read_bytes()).hexdigest(),
+        },
+        "ct_regressor": {
+          "file": regressor_path.name,
+          "sha256": hashlib.sha256(regressor_path.read_bytes()).hexdigest(),
+        },
+      },
+    }),
+    encoding="utf-8",
+  )
+
+  with pytest.raises(qpcr_curve.QPCRCurveModelError, match="preprocessing version"):
+    qpcr_curve.QPCRCurvePredictor.from_manifest(manifest_path)
+
+
+def test_qpcr_manifest_rejects_reordered_feature_contract(tmp_path):
+  classifier_path = tmp_path / "classifier.joblib"
+  regressor_path = tmp_path / "ct-regressor.joblib"
+  classifier_path.write_bytes(b"manifest-pinned-classifier")
+  regressor_path.write_bytes(b"manifest-pinned-regressor")
+  features = list(qpcr_curve.QPCR_CYCLE_FEATURES)
+  features[0], features[1] = features[1], features[0]
+  manifest_path = tmp_path / "manifest.json"
+  manifest_path.write_text(
+    json.dumps({
+      "intended_use": "research_only_amplification_curve_analysis",
+      "ct_estimate_status": "exploratory_not_validated",
+      "ct_use_permitted": False,
+      "preprocessing_version": qpcr_curve.QPCR_PREPROCESSING_VERSION,
+      "features": features,
+      "normalization": "curve - min(curve) + 1",
+      "model_artifacts": {
+        "amplification_classifier": {
+          "file": classifier_path.name,
+          "sha256": hashlib.sha256(classifier_path.read_bytes()).hexdigest(),
+        },
+        "ct_regressor": {
+          "file": regressor_path.name,
+          "sha256": hashlib.sha256(regressor_path.read_bytes()).hexdigest(),
+        },
+      },
+    }),
+    encoding="utf-8",
+  )
+
+  with pytest.raises(qpcr_curve.QPCRCurveModelError, match="feature order"):
     qpcr_curve.QPCRCurvePredictor.from_manifest(manifest_path)

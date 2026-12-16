@@ -61,5 +61,6 @@
   },
   "intended_use": "research_only_amplification_curve_analysis",
   "ct_estimate_status": "exploratory_not_validated",
-  "ct_use_permitted": false
+  "ct_use_permitted": false,
+  "preprocessing_version": "qpcr-curve-min-shift-plus-one-v1"
 }
