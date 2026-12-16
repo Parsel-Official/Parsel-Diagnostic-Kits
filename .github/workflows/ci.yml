@@ -113,4 +113,8 @@ jobs:
           context: .
           file: Dockerfile
           push: false
+          load: true
           tags: parsel-diagnostics:ci
+      - name: Verify runtime image is non-root and contains migrations
+        run: |
+          docker run --rm --entrypoint python parsel-diagnostics:ci -c "import os, pathlib, parsel_diagnostics; assert os.getuid() == 10001, f'unexpected UID: {os.getuid()}'; assert pathlib.Path('/app/alembic.ini').is_file(); assert pathlib.Path('/app/alembic/versions').is_dir(); print('non-root runtime image and Alembic assets verified')"
