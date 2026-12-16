@@ -202,3 +202,100 @@ def test_edge_latency_config():
   s = get_settings()
   assert s.edge_latency_sla_ms == 100.0
   assert s.edge_ort_intra_op_threads == 1
+
+
+def test_fleet_tenant_users_cannot_override_device_scope(db_session):
+  import uuid
+
+  from fastapi import HTTPException
+
+  from parsel_diagnostics.api.deps import CurrentUser
+  from parsel_diagnostics.api.routes import fleet as fleet_routes
+  from parsel_diagnostics.models.fleet import EdgeDevice
+  from parsel_diagnostics.schemas import DeviceModelAck
+
+  tenants = TenantService(db_session)
+  tenants.create_tenant(TenantCreate(tenant_id="TENANT-A", name="Tenant A"))
+  tenants.create_tenant(TenantCreate(tenant_id="TENANT-B", name="Tenant B"))
+  tenants.create_center(CenterCreate(center_id="CENTER-A", tenant_id="TENANT-A", name="Center A"))
+  tenants.create_center(CenterCreate(center_id="CENTER-B", tenant_id="TENANT-B", name="Center B"))
+  db_session.add_all([
+    EdgeDevice(device_id="DEVICE-A", tenant_id="TENANT-A", center_id="CENTER-A", status="registered"),
+    EdgeDevice(device_id="DEVICE-B", tenant_id="TENANT-B", center_id="CENTER-B", status="registered"),
+  ])
+  db_session.commit()
+  tenant_user = CurrentUser(
+    id=uuid.uuid4(),
+    email="operator@tenant-a.test",
+    role="operator",
+    full_name="Tenant A Operator",
+    tenant_id="TENANT-A",
+    center_id="CENTER-A",
+  )
+
+  visible = fleet_routes.list_devices(
+    tenant_id="TENANT-B",
+    center_id="CENTER-B",
+    db=db_session,
+    user=tenant_user,
+  )
+  assert [row.device_id for row in visible] == ["DEVICE-A"]
+
+  with pytest.raises(HTTPException) as manifest_error:
+    fleet_routes.get_manifest("DEVICE-B", db_session, tenant_user)
+  assert manifest_error.value.status_code == 404
+
+  with pytest.raises(HTTPException) as ack_error:
+    fleet_routes.ack_update(
+      DeviceModelAck(
+        device_id="DEVICE-B",
+        model_version="v1",
+        checksum_sha256="0" * 64,
+      ),
+      db_session,
+      tenant_user,
+    )
+  assert ack_error.value.status_code == 404
+
+
+def test_fleet_tenant_user_cannot_download_another_tenants_release(db_session, tmp_path, monkeypatch):
+  import uuid
+  from types import SimpleNamespace
+
+  from fastapi import HTTPException
+
+  from parsel_diagnostics.api.deps import CurrentUser
+  from parsel_diagnostics.api.routes import fleet as fleet_routes
+  from parsel_diagnostics.models.fleet import FleetModelRelease
+
+  bundle_root = tmp_path / "bundles"
+  bundle_root.mkdir()
+  model_path = bundle_root / "tenant-b.onnx"
+  model_path.write_bytes(b"tenant-b-model")
+  db_session.add(FleetModelRelease(
+    release_id="REL-TENANT-B",
+    model_version="v1",
+    onnx_path=str(model_path),
+    checksum_sha256="0" * 64,
+    status="published",
+    target_tenant_id="TENANT-B",
+    rollout_pct=100,
+  ))
+  db_session.commit()
+  monkeypatch.setattr(
+    fleet_routes,
+    "get_settings",
+    lambda: SimpleNamespace(edge_bundle_dir=str(bundle_root)),
+  )
+  tenant_user = CurrentUser(
+    id=uuid.uuid4(),
+    email="operator@tenant-a.test",
+    role="operator",
+    full_name="Tenant A Operator",
+    tenant_id="TENANT-A",
+    center_id="CENTER-A",
+  )
+
+  with pytest.raises(HTTPException) as download_error:
+    fleet_routes.download_model(str(model_path), db_session, tenant_user)
+  assert download_error.value.status_code == 404

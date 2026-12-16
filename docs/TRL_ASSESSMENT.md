@@ -108,3 +108,16 @@ Full execution record and hashes: docs/evidence/trl5_software_relevant_environme
 - Standard CI Run #147 on the same commit passed: 154 tests passed, 2 skipped; Lint, public archive audit and Docker build succeeded.
 
 **TRL decision remains 4.** The QS5 file is an example fixture and the Cq values are vendor-generated, not orthogonal reference results. Physical instrument execution, independently reference-confirmed data, relevant-laboratory testing and independent reviewer sign-off remain open. The infrastructure test is a cloud CI integration environment, not a production deployment.
+
+
+## Dated update — 2026-12-16 software/security/infrastructure readiness
+
+The software and infrastructure baseline advanced after the historical notes above. On commit c2e4c25, CI Run #202 completed successfully with 210 passed, 2 skipped, and 1 non-blocking warning; Lint, public archive audit, dependency vulnerability audit, SPDX SBOM, Docker build, and the non-root runtime-image smoke test passed. Infrastructure Integration Run #58 completed successfully, including PostgreSQL/Redis/MinIO/API/Celery checks, migration 009 semantics and rollback/upgrade, and a disposable PostgreSQL backup/restore round-trip.
+
+The qPCR predictor now marks the current Ct estimate as exploratory and returns ct_use_permitted=false. This is necessary because the public QS7 Pro benchmark showed MAE 2.2459 cycles and only 5.56% of estimates within ±2 cycles. The QS5 public workbook remains an example fixture, not a physical device run; it contains no negative examples from which specificity can be estimated.
+
+The independent-review packet was rewritten and the module-separation matrix now records the Ct limitation. Neither document is signed or approved. The laboratory protocol remains a draft and no partner laboratory or responsible laboratory professional has been appointed.
+
+Full software/security/infrastructure evidence and the remaining external gates: docs/evidence/software_security_and_infrastructure_readiness_2026-12-16_FA.md.
+
+**TRL decision remains 4.** Software/CI/infrastructure gates are substantially closed, but real target-device data, an independent reference method, execution in the relevant laboratory environment, final Intended Use/acceptance approval, independent review, and resolution of the Ct-estimation limitation remain open.
