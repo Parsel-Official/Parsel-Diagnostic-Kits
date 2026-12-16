@@ -31,8 +31,7 @@ def test_infrastructure_ci_performs_a_real_postgres_restore_drill():
   assert "alembic_version" in script
   assert "SOURCE_TABLES" in script and "RESTORE_TABLES" in script
   assert "bash scripts/verify_postgres_backup_restore.sh" in workflow
-  assert "alembic downgrade -1" in workflow
-  assert "alembic upgrade head" in workflow
+  assert "bash scripts/verify_password_rotation_migration.sh" in workflow
 
 
 def test_ci_generates_dependency_audit_and_spdx_sbom():
@@ -43,3 +42,12 @@ def test_ci_generates_dependency_audit_and_spdx_sbom():
   assert "anchore/sbom-action@v0" in workflow
   assert "parsel-diagnostics.spdx.json" in workflow
   assert "needs: [lint, test, security-supply-chain]" in workflow
+
+
+def test_password_rotation_migration_verifies_existing_and_new_account_defaults():
+  script = (ROOT / "scripts/verify_password_rotation_migration.sh").read_text(encoding="utf-8")
+  assert "alembic downgrade 008" in script
+  assert "alembic upgrade 009" in script
+  assert 'EXISTING_FLAG" != "t"' in script
+  assert 'NEW_FLAG" != "f"' in script
+  assert "alembic upgrade head" in script
