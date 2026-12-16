@@ -38,12 +38,22 @@ def create_user(
   db: Session = Depends(get_db),
   user: CurrentUser = Depends(require_permission(Permission.USERS_MANAGE)),
 ) -> dict:
+  if not user.is_platform_admin:
+    if not user.tenant_id:
+      raise HTTPException(status_code=403, detail="Tenant assignment required")
+    if body.tenant_id and body.tenant_id != user.tenant_id:
+      raise HTTPException(status_code=403, detail="Cannot create users in another tenant")
+    if user.center_id and body.center_id and body.center_id != user.center_id:
+      raise HTTPException(status_code=403, detail="Cannot assign users to another center")
+
   try:
     created = AuthService(db).create_user(
       email=body.email,
       password=body.password,
       full_name=body.full_name,
       role=body.role,
+      tenant_id=body.tenant_id if user.is_platform_admin else user.tenant_id,
+      center_id=body.center_id if user.is_platform_admin else (user.center_id or body.center_id),
     )
   except ValueError as exc:
     raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -62,6 +72,8 @@ def create_user(
     "email": created.email,
     "full_name": created.full_name,
     "role": created.role,
+    "tenant_id": created.tenant_id,
+    "center_id": created.center_id,
   }
 
 
@@ -72,4 +84,7 @@ def me(user: CurrentUser = Depends(get_current_user)) -> dict:
     "email": user.email,
     "full_name": user.full_name,
     "role": user.role,
+    "tenant_id": user.tenant_id,
+    "center_id": user.center_id,
+    "is_platform_admin": user.is_platform_admin,
   }

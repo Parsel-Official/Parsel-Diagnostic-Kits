@@ -31,10 +31,29 @@ class SampleService:
       result["standard_curve"] = json.loads(cal.standard_curve_json)
     return result
 
-  def create_sample(self, sample_input: SampleInput, curve_data: list[float] | None = None) -> Sample:
-    existing = self.db.query(Sample).filter(Sample.sample_id == sample_input.sample_id).first()
+  def create_sample(
+    self,
+    sample_input: SampleInput,
+    curve_data: list[float] | None = None,
+    tenant_id: str | None = None,
+    center_id: str | None = None,
+  ) -> Sample:
+    if tenant_id is not None:
+      sample_input.tenant_id = tenant_id
+      sample_input.center_id = center_id
+
+    existing_query = self.db.query(Sample).filter(Sample.sample_id == sample_input.sample_id)
+    if tenant_id is not None:
+      existing_query = existing_query.filter(Sample.tenant_id == tenant_id)
+    if center_id is not None:
+      existing_query = existing_query.filter(Sample.center_id == center_id)
+    existing = existing_query.first()
     if existing:
       return existing
+    if tenant_id is not None:
+      collision = self.db.query(Sample.id).filter(Sample.sample_id == sample_input.sample_id).first()
+      if collision:
+        raise ValueError("Sample ID is already registered")
 
     adapter = get_kit_adapter(sample_input.kit_type)
     raw_data = sample_to_raw_data(sample_input)
@@ -123,12 +142,32 @@ class SampleService:
       created_at=sample.created_at,
     )
 
-  def list_samples(self, limit: int = 50) -> list[SampleResponse]:
-    rows = self.db.query(Sample).order_by(Sample.created_at.desc()).limit(limit).all()
+  def list_samples(
+    self,
+    limit: int = 50,
+    tenant_id: str | None = None,
+    center_id: str | None = None,
+  ) -> list[SampleResponse]:
+    query = self.db.query(Sample)
+    if tenant_id is not None:
+      query = query.filter(Sample.tenant_id == tenant_id)
+    if center_id is not None:
+      query = query.filter(Sample.center_id == center_id)
+    rows = query.order_by(Sample.created_at.desc()).limit(limit).all()
     return [self.to_response(s) for s in rows]
 
-  def get_sample(self, sample_id: str) -> Sample | None:
-    return self.db.query(Sample).filter(Sample.sample_id == sample_id).first()
+  def get_sample(
+    self,
+    sample_id: str,
+    tenant_id: str | None = None,
+    center_id: str | None = None,
+  ) -> Sample | None:
+    query = self.db.query(Sample).filter(Sample.sample_id == sample_id)
+    if tenant_id is not None:
+      query = query.filter(Sample.tenant_id == tenant_id)
+    if center_id is not None:
+      query = query.filter(Sample.center_id == center_id)
+    return query.first()
 
   def mark_status(self, sample_id: str, status: str) -> None:
     sample = self.get_sample(sample_id)

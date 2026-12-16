@@ -5,7 +5,7 @@ import json
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from sqlalchemy.orm import Session
 
-from parsel_diagnostics.api.deps import require_permission
+from parsel_diagnostics.api.deps import CurrentUser, require_permission
 from parsel_diagnostics.core.config import get_settings
 from parsel_diagnostics.core.database import get_db
 from parsel_diagnostics.core.rbac import Permission
@@ -15,18 +15,27 @@ from parsel_diagnostics.services.sample_service import SampleService
 router = APIRouter(prefix="/samples")
 
 
-@router.post("/", response_model=SampleResponse, status_code=201, dependencies=[Depends(require_permission(Permission.SAMPLES_WRITE))])
+@router.post("/", response_model=SampleResponse, status_code=201)
 def create_sample(
   request: SampleCreateRequest,
   db: Session = Depends(get_db),
+  user: CurrentUser = Depends(require_permission(Permission.SAMPLES_WRITE)),
 ) -> SampleResponse:
   """Register a new sample."""
   service = SampleService(db)
-  record = service.create_sample(request.sample, curve_data=request.sample.curve_data)
+  try:
+    record = service.create_sample(
+      request.sample,
+      curve_data=request.sample.curve_data,
+      tenant_id=None if user.is_platform_admin else user.tenant_id,
+      center_id=None if user.is_platform_admin else user.center_id,
+    )
+  except ValueError as exc:
+    raise HTTPException(status_code=409, detail=str(exc)) from exc
   return service.to_response(record)
 
 
-@router.post("/upload", response_model=SampleResponse, status_code=201, dependencies=[Depends(require_permission(Permission.SAMPLES_WRITE))])
+@router.post("/upload", response_model=SampleResponse, status_code=201)
 async def upload_sample(
   sample_id: str = Form(...),
   kit_type: str = Form("qpcr"),
@@ -36,6 +45,7 @@ async def upload_sample(
   ct_value: float | None = Form(None),
   curve_file: UploadFile | None = File(None),
   db: Session = Depends(get_db),
+  user: CurrentUser = Depends(require_permission(Permission.SAMPLES_WRITE)),
 ) -> SampleResponse:
   """Upload a sample with a raw curve (40 qPCR cycles)."""
   curve_data = None
@@ -71,21 +81,45 @@ async def upload_sample(
     curve_data=curve_data,
   )
   service = SampleService(db)
-  record = service.create_sample(sample_input, curve_data=curve_data)
+  try:
+    record = service.create_sample(
+      sample_input,
+      curve_data=curve_data,
+      tenant_id=None if user.is_platform_admin else user.tenant_id,
+      center_id=None if user.is_platform_admin else user.center_id,
+    )
+  except ValueError as exc:
+    raise HTTPException(status_code=409, detail=str(exc)) from exc
   return service.to_response(record)
 
 
-@router.get("/", response_model=list[SampleResponse], dependencies=[Depends(require_permission(Permission.SAMPLES_READ))])
-def list_samples(limit: int = 50, db: Session = Depends(get_db)) -> list[SampleResponse]:
-  """List samples."""
-  return SampleService(db).list_samples(limit=limit)
+@router.get("/", response_model=list[SampleResponse])
+def list_samples(
+  limit: int = 50,
+  db: Session = Depends(get_db),
+  user: CurrentUser = Depends(require_permission(Permission.SAMPLES_READ)),
+) -> list[SampleResponse]:
+  """List samples within the authenticated user's tenant and center."""
+  return SampleService(db).list_samples(
+    limit=limit,
+    tenant_id=None if user.is_platform_admin else user.tenant_id,
+    center_id=None if user.is_platform_admin else user.center_id,
+  )
 
 
-@router.get("/{sample_id}", response_model=SampleResponse, dependencies=[Depends(require_permission(Permission.SAMPLES_READ))])
-def get_sample(sample_id: str, db: Session = Depends(get_db)) -> SampleResponse:
+@router.get("/{sample_id}", response_model=SampleResponse)
+def get_sample(
+  sample_id: str,
+  db: Session = Depends(get_db),
+  user: CurrentUser = Depends(require_permission(Permission.SAMPLES_READ)),
+) -> SampleResponse:
   """Get sample details."""
   service = SampleService(db)
-  record = service.get_sample(sample_id)
+  record = service.get_sample(
+    sample_id,
+    tenant_id=None if user.is_platform_admin else user.tenant_id,
+    center_id=None if user.is_platform_admin else user.center_id,
+  )
   if not record:
     raise HTTPException(status_code=404, detail="Sample not found")
   return service.to_response(record)

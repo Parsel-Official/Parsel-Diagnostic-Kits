@@ -55,8 +55,11 @@ class TenantService:
     self.audit.log("center.created", resource_type="center", resource_id=body.center_id, **actor)
     return row
 
-  def list_tenants(self) -> list[Tenant]:
-    return self.db.query(Tenant).order_by(Tenant.created_at.desc()).all()
+  def list_tenants(self, tenant_id: str | None = None) -> list[Tenant]:
+    query = self.db.query(Tenant)
+    if tenant_id is not None:
+      query = query.filter(Tenant.tenant_id == tenant_id)
+    return query.order_by(Tenant.created_at.desc()).all()
 
   def list_centers(self, tenant_id: str | None = None) -> list[Center]:
     q = self.db.query(Center)

@@ -181,6 +181,8 @@ class UserCreateRequest(BaseModel):
   password: str
   full_name: str
   role: str = "operator"
+  tenant_id: str | None = None
+  center_id: str | None = None
 
 
 class DashboardSummary(BaseModel):

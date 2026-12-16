@@ -90,11 +90,22 @@ async def import_qpcr_file(
   saved = []
   for well in wells:
     well.sample.batch_id = batch_id
+    if not user.is_platform_admin:
+      well.sample.tenant_id = user.tenant_id
+      well.sample.center_id = user.center_id
     well.sample.device_id = device_id or well.sample.device_id
     well.sample.sample_role = well.role
     well.sample.calibration_lot = calibration_lot or well.sample.calibration_lot
     if persist:
-      record = sample_service.create_sample(well.sample, curve_data=well.sample.curve_data)
+      try:
+        record = sample_service.create_sample(
+          well.sample,
+          curve_data=well.sample.curve_data,
+          tenant_id=None if user.is_platform_admin else user.tenant_id,
+          center_id=None if user.is_platform_admin else user.center_id,
+        )
+      except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
       saved.append(sample_service.to_response(record))
 
   AuditTrailService(db).log(

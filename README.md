@@ -103,6 +103,14 @@ alembic upgrade head
 pip install -e ".[edge]"
 ```
 
+### Production tenant boundaries
+
+- Migration 008 adds users.tenant_id, optional users.center_id, and the explicit users.is_platform_admin flag.
+- Existing accounts are deliberately not auto-assigned. In staging/production, an account without an active tenant is denied access until it is provisioned.
+- A platform administrator must be provisioned through a controlled database operation (is_platform_admin = true). Tenant administrators can create users only inside their own tenant; center assignments are validated against that tenant.
+- Sample list/get/create, calibration registration/read, and persisted qPCR imports apply the authenticated tenant and optional center scope. Client-supplied tenant/center identifiers are overridden for tenant-scoped users.
+- Operational routers that do not yet enforce row-level tenant scope (batches, research model administration, validation, change control, LIS, drift, fleet, audit, dashboard, ML and Edge) are platform-administrator-only outside development. This is a fail-closed interim restriction, not a claim that every tenant workflow is production-ready.
+
 ## Phase 4 — Advanced Decision Support (Legacy Prototype / Not Clinically Validated)
 
 - Multi-disease/marker panel: `POST /api/v1/panels/` · `POST /api/v1/panels/analyze` (default `RESP-V1`)

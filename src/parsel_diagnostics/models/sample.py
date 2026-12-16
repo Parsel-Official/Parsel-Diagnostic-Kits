@@ -13,6 +13,8 @@ class KitCalibration(Base):
 
   id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
   lot_number: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+  tenant_id: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
+  center_id: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
   kit_type: Mapped[str] = mapped_column(String(32), default="qpcr")
   expiry_date: Mapped[date | None] = mapped_column(Date, nullable=True)
   cutoff_value: Mapped[float | None] = mapped_column(Float, nullable=True)

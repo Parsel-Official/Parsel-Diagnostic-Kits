@@ -5,7 +5,7 @@ import json
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from sqlalchemy.orm import Session
 
-from parsel_diagnostics.api.deps import require_permission
+from parsel_diagnostics.api.deps import CurrentUser, require_permission
 from parsel_diagnostics.core.config import get_settings
 from parsel_diagnostics.core.database import get_db
 from parsel_diagnostics.core.rbac import Permission
@@ -20,6 +20,7 @@ router = APIRouter(prefix="/calibration")
 def register_calibration(
   body: CalibrationCreate,
   db: Session = Depends(get_db),
+  user: CurrentUser = Depends(require_permission(Permission.CALIBRATION_MANAGE)),
 ) -> CalibrationResponse:
   """Record kit calibration (lot number, expiry, cutoff, standard curve)."""
   existing = db.query(KitCalibration).filter(KitCalibration.lot_number == body.lot_number).first()
@@ -38,6 +39,8 @@ def register_calibration(
     kit_type=body.kit_type,
     expiry_date=body.expiry_date,
     cutoff_value=body.cutoff_value,
+    tenant_id=None if user.is_platform_admin else user.tenant_id,
+    center_id=None if user.is_platform_admin else user.center_id,
     standard_curve_path=curve_path,
     standard_curve_json=curve_json,
   )
@@ -62,6 +65,7 @@ async def upload_calibration(
   cutoff_value: float | None = Form(None),
   curve_file: UploadFile = File(...),
   db: Session = Depends(get_db),
+  user: CurrentUser = Depends(require_permission(Permission.CALIBRATION_MANAGE)),
 ) -> CalibrationResponse:
   """Upload the standard curve file to MinIO."""
   limit = get_settings().qpcr_max_upload_bytes
@@ -83,13 +87,22 @@ async def upload_calibration(
     cutoff_value=cutoff_value,
     standard_curve=standard_curve,
   )
-  return register_calibration(body, db)
+  return register_calibration(body, db, user)
 
 
 @router.get("/{lot_number}", response_model=CalibrationResponse, dependencies=[Depends(require_permission(Permission.SAMPLES_READ))])
-def get_calibration(lot_number: str, db: Session = Depends(get_db)) -> CalibrationResponse:
+def get_calibration(
+  lot_number: str,
+  db: Session = Depends(get_db),
+  user: CurrentUser = Depends(require_permission(Permission.SAMPLES_READ)),
+) -> CalibrationResponse:
   """Get calibration information."""
-  record = db.query(KitCalibration).filter(KitCalibration.lot_number == lot_number).first()
+  query = db.query(KitCalibration).filter(KitCalibration.lot_number == lot_number)
+  if not user.is_platform_admin:
+    query = query.filter(KitCalibration.tenant_id == user.tenant_id)
+    if user.center_id:
+      query = query.filter(KitCalibration.center_id == user.center_id)
+  record = query.first()
   if not record:
     raise HTTPException(status_code=404, detail="Calibration not found")
   return CalibrationResponse(
