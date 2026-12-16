@@ -319,3 +319,87 @@ def test_fleet_tenant_user_cannot_download_another_tenants_release(db_session, t
   with pytest.raises(HTTPException) as download_error:
     fleet_routes.download_model(str(model_path), db_session, tenant_user)
   assert download_error.value.status_code == 404
+
+
+def test_fleet_release_rejects_unknown_target_tenant_and_out_of_range_rollout(db_session):
+  from pydantic import ValidationError
+
+  from parsel_diagnostics.services.fleet_service import FleetError
+
+  with pytest.raises(ValidationError):
+    from parsel_diagnostics.schemas import FleetReleaseCreate
+    FleetReleaseCreate(model_version="v1", rollout_pct=101)
+
+  with pytest.raises(FleetError, match="target tenant"):
+    FleetService(db_session).create_release(
+      FleetReleaseCreate(
+        model_version="v1",
+        target_tenant_id="TENANT-DOES-NOT-EXIST",
+      )
+    )
+
+
+def test_fleet_ack_requires_a_published_release_for_the_device_tenant(db_session):
+
+  from parsel_diagnostics.models.fleet import EdgeDevice, FleetModelRelease
+  from parsel_diagnostics.schemas import DeviceModelAck
+  from parsel_diagnostics.services.fleet_service import FleetError
+
+  tenants = TenantService(db_session)
+  tenants.create_tenant(TenantCreate(tenant_id="TENANT-A", name="Tenant A"))
+  tenants.create_tenant(TenantCreate(tenant_id="TENANT-B", name="Tenant B"))
+  tenants.create_center(CenterCreate(center_id="CENTER-A", tenant_id="TENANT-A", name="Center A"))
+  db_session.add(EdgeDevice(
+    device_id="DEVICE-A",
+    tenant_id="TENANT-A",
+    center_id="CENTER-A",
+    status="registered",
+  ))
+  db_session.add(FleetModelRelease(
+    release_id="REL-TENANT-B",
+    model_version="v1",
+    onnx_path="bundles/tenant-b.onnx",
+    checksum_sha256="a" * 64,
+    locked=True,
+    status="published",
+    target_tenant_id="TENANT-B",
+    rollout_pct=100,
+  ))
+  db_session.commit()
+  service = FleetService(db_session)
+
+  with pytest.raises(FleetError, match="published release"):
+    service.ack_model_update(DeviceModelAck(
+      device_id="DEVICE-A",
+      model_version="v1",
+      checksum_sha256="a" * 64,
+    ))
+
+  with pytest.raises(FleetError, match="published release"):
+    service.ack_model_update(DeviceModelAck(
+      device_id="DEVICE-A",
+      model_version="v1",
+      checksum_sha256="b" * 64,
+    ))
+
+  db_session.add(FleetModelRelease(
+    release_id="REL-TENANT-A",
+    model_version="v1",
+    onnx_path="bundles/tenant-a.onnx",
+    checksum_sha256="b" * 64,
+    locked=True,
+    status="published",
+    target_tenant_id="TENANT-A",
+    rollout_pct=100,
+  ))
+  db_session.commit()
+
+  updated = service.ack_model_update(DeviceModelAck(
+    device_id="DEVICE-A",
+    model_version="v1",
+    checksum_sha256="b" * 64,
+    latency_p95_ms=25.0,
+    sla_ok=True,
+  ))
+  assert updated.model_version == "v1"
+  assert updated.onnx_checksum == "b" * 64

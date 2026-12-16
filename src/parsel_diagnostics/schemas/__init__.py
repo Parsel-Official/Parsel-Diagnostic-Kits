@@ -604,9 +604,9 @@ class EdgeDeviceResponse(BaseModel):
 
 
 class FleetReleaseCreate(BaseModel):
-  model_version: str
+  model_version: str = Field(min_length=1, max_length=64)
   target_tenant_id: str | None = None
-  rollout_pct: float = 100.0
+  rollout_pct: float = Field(default=100.0, ge=0.0, le=100.0)
   publish: bool = False
 
 
@@ -636,9 +636,9 @@ class FleetManifestResponse(BaseModel):
 
 
 class DeviceModelAck(BaseModel):
-  device_id: str
-  model_version: str
-  checksum_sha256: str
+  device_id: str = Field(min_length=1, max_length=64)
+  model_version: str = Field(min_length=1, max_length=64)
+  checksum_sha256: str = Field(pattern=r"^[0-9a-fA-F]{64}$")
   latency_p95_ms: float | None = None
   sla_ok: bool | None = None
 

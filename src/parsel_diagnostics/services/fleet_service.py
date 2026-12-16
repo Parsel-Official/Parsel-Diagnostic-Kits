@@ -8,6 +8,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from parsel_diagnostics.core.config import get_settings
@@ -84,6 +85,15 @@ class FleetService:
     return q.order_by(EdgeDevice.created_at.desc()).all()
 
   def create_release(self, body: FleetReleaseCreate, **actor) -> FleetModelRelease:
+    if not 0.0 <= body.rollout_pct <= 100.0:
+      raise FleetError("Release rollout percentage must be between 0 and 100")
+    if body.target_tenant_id:
+      tenant = self.db.query(Tenant).filter(
+        Tenant.tenant_id == body.target_tenant_id,
+        Tenant.status == "active",
+      ).first()
+      if not tenant:
+        raise FleetError("Release target tenant does not exist or is not active")
     bundle = build_locked_edge_bundle(
       model_version=body.model_version,
       settings=self.settings,
@@ -122,6 +132,13 @@ class FleetService:
     row = self.db.query(FleetModelRelease).filter(FleetModelRelease.release_id == release_id).first()
     if not row:
       raise FleetError("Release not found")
+    if row.target_tenant_id:
+      tenant = self.db.query(Tenant).filter(
+        Tenant.tenant_id == row.target_tenant_id,
+        Tenant.status == "active",
+      ).first()
+      if not tenant:
+        raise FleetError("Release target tenant does not exist or is not active")
     row.status = "published"
     row.published_at = datetime.now(timezone.utc)
     self.db.commit()
@@ -175,6 +192,21 @@ class FleetService:
     device = self.db.query(EdgeDevice).filter(EdgeDevice.device_id == body.device_id).first()
     if not device:
       raise FleetError("Device not found")
+    published_release = (
+      self.db.query(FleetModelRelease)
+      .filter(
+        FleetModelRelease.model_version == body.model_version,
+        FleetModelRelease.checksum_sha256 == body.checksum_sha256,
+        FleetModelRelease.status == "published",
+        or_(
+          FleetModelRelease.target_tenant_id.is_(None),
+          FleetModelRelease.target_tenant_id == device.tenant_id,
+        ),
+      )
+      .first()
+    )
+    if not published_release:
+      raise FleetError("Acknowledged model is not a published release for this device tenant")
     device.model_version = body.model_version
     device.onnx_checksum = body.checksum_sha256
     device.last_latency_p95_ms = body.latency_p95_ms
