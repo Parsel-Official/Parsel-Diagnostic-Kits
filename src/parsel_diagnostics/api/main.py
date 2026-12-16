@@ -39,7 +39,10 @@ from parsel_diagnostics.core.config import get_settings
 
 logger = structlog.get_logger(__name__)
 
-STATIC_DIR = Path(__file__).resolve().parent.parent.parent.parent / "static"
+# Prefer the deployment working directory (Docker: /app), then the source checkout.
+STATIC_DIR = Path.cwd() / "static"
+if not STATIC_DIR.is_dir():
+  STATIC_DIR = Path(__file__).resolve().parent.parent.parent.parent / "static"
 
 
 @asynccontextmanager

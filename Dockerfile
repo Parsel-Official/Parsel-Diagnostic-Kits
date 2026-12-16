@@ -27,6 +27,7 @@ RUN pip install --no-cache-dir --no-index --find-links=/wheels parsel-diagnostic
 
 COPY --chown=10001:10001 alembic/ alembic/
 COPY --chown=10001:10001 alembic.ini .
+COPY --chown=10001:10001 static/ static/
 
 RUN mkdir -p /data && chown -R 10001:10001 /data
 
