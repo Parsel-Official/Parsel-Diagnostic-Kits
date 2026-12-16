@@ -118,25 +118,29 @@ Commit کد بررسی‌شده: `cfd422ca897a363c2b44d6c704b4433aefd6cb13`
 
 ### شواهد نرم‌افزار و زیرساخت
 
-برای commit کد \`267ed7ed45fb76acc5e94833e6f3da50d129266e\`:
+آخرین baseline کد که همه کنترل‌های CI و زیرساخت آن تأیید شده‌اند، commit `8610f283865a8fbb033ea53e1c4f05bcd1a41da3` است:
 
-- CI Run #204: **۲۱۳ تست موفق، ۲ تست Skip و ۱ هشدار غیرمسدودکننده**؛ Lint، ممیزی آرشیوهای عمومی، ممیزی آسیب‌پذیری وابستگی‌ها، SBOM و Docker Build موفق شدند.
+- CI Run #208: **۲۱۶ تست موفق، ۲ تست Skip و ۱ هشدار غیرمسدودکننده**؛ Lint، ممیزی آرشیوهای عمومی، ممیزی آسیب‌پذیری وابستگی‌ها، تولید SBOM و Docker Build موفق شدند.
 - آزمون image داخل Docker، اجرای Python با UID 10001 و وجود migrationهای Alembic و داشبورد را تأیید کرد.
-- Infrastructure Integration Run #60 موفق شد: PostgreSQL، Redis، MinIO، API و Celery؛ migration 009 و آزمون downgrade/upgrade؛ Backup/Restore در PostgreSQL واقعی CI با ۲۶ جدول؛ و S3 object round-trip.
+- Infrastructure Integration Run #64 موفق شد: PostgreSQL، Redis، MinIO، API و Celery؛ migration 009 و آزمون downgrade/upgrade؛ Backup/Restore در PostgreSQL واقعی CI با ۲۶ جدول؛ و S3 object round-trip.
 
 تغییرات امنیتی اخیر:
 - خواندن/فهرست‌کردن دستگاه‌های Fleet، دریافت Manifest، تأیید مدل و دانلود مدل برای کاربران tenant به tenant/center احراز‌شده محدود شده‌اند؛ فیلترهای ارسالی کاربر منبع مجوز نیستند.
 - ثبت دستگاه و مدیریت انتشار مدل به platform admin محدود شده و سرویس ثبت دستگاه، فعال بودن tenant و تعلق center به همان tenant را بررسی می‌کند.
 - آزمون‌های منفی cross-tenant برای Fleet اضافه شده‌اند؛ آزمون‌های هدفمند محلی این مسیرها موفق بوده‌اند.
+- چرخه انتشار Fleet فقط tenant فعال را می‌پذیرد؛ rollout به بازه ۰ تا ۱۰۰ محدود شده و ACK فقط برای release منتشرشده و مجاز به tenant/device پذیرفته می‌شود.
+- دستگاه quarantined نمی‌تواند Manifest دریافت کند یا ACK بفرستد؛ checksum، شناسه‌ها و latency نیز در schema محدودیت قالب/دامنه دارند.
 - مسیرهای عملیاتی فاقد row-level scope در محیط غیرتوسعه همچنان به platform admin محدودند؛ این یک baseline fail-closed است، نه اثبات آمادگی SaaS چندمستأجری کامل.
 
-برای commit مستنداتی \`262851ec97f138c7c71debafd6abb0be29e6a5f9\`، CI Run #205 و Infrastructure Integration Run #61 در زمان ثبت این الحاقیه هنوز در حال اجرا هستند؛ موفقیت آن‌ها تا دریافت نتیجه نهایی ادعا نمی‌شود. آخرین وضعیت باید در GitHub Actions بررسی شود.
+CI Run #205 و Infrastructure Integration Run #61 نیز روی commit `262851ec97f138c7c71debafd6abb0be29e6a5f9` با موفقیت تکمیل شدند. اجرای CI بعدی، Run #208، baseline کد جدیدتر را با ۲۱۶ تست موفق تأیید کرد.
+
+در commit بعدی `f220226bc849d999b5b661ee1644324ca10b58e5`، درصد rollout به مقدار صحیح محدود شد و Intended Use/پروتکل QPCR روشن کردند که Ct نسخه فعلی فقط اکتشافی است و از endpoint پذیرفته‌شده مطالعه خارج است. CI Run #209 و Infrastructure Integration Run #65 برای این commit در زمان ثبت این الحاقیه هنوز در حال اجرا هستند؛ نتیجه آن‌ها تا تکمیل همه jobها تأییدشده محسوب نمی‌شود.
 
 ### پروتکل‌های مطالعه
 
-- \`docs/validation/RELEVANT_LAB_VALIDATION_PROTOCOL_FA.md\`: پیش‌نویس QPCR-CURVE؛ تصویب نشده و اجرا نشده است.
-- \`docs/validation/HIV_DILUTION_VALIDATION_PROTOCOL_FA.md\`: پروتکل جداگانه HIV-DILUTION برای استانداردهای رقت؛ پیش‌نویس، تصویب‌نشده و اجرا‌نشده است.
-- \`docs/validation/INDEPENDENT_REVIEW_PACKET_FA.md\`: بسته شواهد بازبین؛ فرم تصمیم و امضا خالی است.
+- `docs/validation/RELEVANT_LAB_VALIDATION_PROTOCOL_FA.md`: پیش‌نویس QPCR-CURVE؛ تصویب نشده و اجرا نشده است.
+- `docs/validation/HIV_DILUTION_VALIDATION_PROTOCOL_FA.md`: پروتکل جداگانه HIV-DILUTION برای استانداردهای رقت؛ پیش‌نویس، تصویب‌نشده و اجرا‌نشده است.
+- `docs/validation/INDEPENDENT_REVIEW_PACKET_FA.md`: بسته شواهد بازبین؛ فرم تصمیم و امضا خالی است.
 
 هیچ‌یک از این اسناد، تصویب پروتکل یا اجرای مطالعه را اثبات نمی‌کنند.
 
@@ -147,7 +151,7 @@ Commit کد بررسی‌شده: `cfd422ca897a363c2b44d6c704b4433aefd6cb13`
 3. تعیین و ثبت روش مرجع مستقل، مقدارهای مرجع و فرایند adjudication کور موارد ناسازگار.
 4. تعیین آزمایشگاه همکار، assay/kit، نوع نمونه یا استاندارد، lot، دستگاه و نسخه export؛ این مشخصات هنوز نهایی و امضا نشده‌اند.
 5. تصویب Intended Use، دامنه، معیارهای پذیرش، حجم نمونه و قواعد حذف توسط مالک محصول، مسئول فنی و متخصص آمار پیش از مشاهده holdout.
-6. تعیین تکلیف Ct: نسخه فعلی فقط وضعیت اکتشافی دارد و \`ct_use_permitted=false\`؛ یا باید از دامنه خروجی پذیرفته‌شده مطالعه حذف شود، یا نسخه جدید با داده مستقل و معیارهای ازپیش‌تصویب‌شده اعتبارسنجی شود.
+6. تعیین تکلیف Ct: نسخه فعلی فقط وضعیت اکتشافی دارد و `ct_use_permitted=false`؛ یا باید از دامنه خروجی پذیرفته‌شده مطالعه حذف شود، یا نسخه جدید با داده مستقل و معیارهای ازپیش‌تصویب‌شده اعتبارسنجی شود.
 7. اجرای مطالعه مستقل HIV-DILUTION روی استانداردهای رقت در محیط و روش مرجع مورد توافق؛ holdout عمومی موجود کافی نیست.
 8. بازبینی و امضای فرد مستقل واجد صلاحیت، بدون مشارکت در توسعه یا تنظیم مدل.
 
