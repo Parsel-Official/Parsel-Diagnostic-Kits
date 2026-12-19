@@ -12,4 +12,4 @@ def test_dashboard_includes_live_telemetry_and_five_second_refresh():
   html = (STATIC_DIR / "dashboard.html").read_text(encoding="utf-8")
   assert 'id="liveMonitor"' in html
   assert 'api("/dashboard/live")' in html
-  assert "window.setInterval(refreshAll, 5000)" in html
+  assert "window.setTimeout(pollDashboard, 5000)" in html
