@@ -36,10 +36,11 @@ services:
     image: parsel-diagnostics:dev
     build: .
     ports:
-      - "8000:8000"
+      - "8012:8000"
     env_file: .env
     environment:
       LOG_JSON: "true"
+      PYTHONPATH: /app/src
       MODEL_PATH: /data/models
       QPCR_CURVE_MANIFEST_PATH: /data/models/qpcr_curve/manifest.json
       HIV_STANDARD_MANIFEST_PATH: /data/models/hiv_standard/manifest.json
@@ -65,6 +66,8 @@ services:
         condition: service_completed_successfully
     volumes:
       - ./data:/data
+      - ./src:/app/src:ro
+      - ./static:/app/static:ro
     command: uvicorn parsel_diagnostics.api.main:app --host 0.0.0.0 --port 8000 --reload
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/ready', timeout=3)"]
@@ -79,6 +82,7 @@ services:
     env_file: .env
     environment:
       PIPELINE_MODE: simulated
+      PYTHONPATH: /app/src
       PIPELINE_WORK_DIR: /data/processed
       LOG_JSON: "true"
       MODEL_PATH: /data/models
@@ -106,6 +110,7 @@ services:
         condition: service_completed_successfully
     volumes:
       - ./data:/data
+      - ./src:/app/src:ro
     command: celery -A parsel_diagnostics.tasks.celery_app worker --loglevel=info --concurrency=2
 
   postgres:
