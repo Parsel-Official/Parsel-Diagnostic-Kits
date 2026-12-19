@@ -69,3 +69,37 @@ def test_package_verifier_rejects_secret_env_file(tmp_path: Path):
     report = verify_package(altered, "abc123")
     assert report["status"] == "FAIL"
     assert report["checks"]["secret_env_files"] == [".env"]
+
+def test_package_verifier_rejects_path_traversal_entry(tmp_path: Path):
+    source = make_package(tmp_path)
+    altered = tmp_path / "unsafe.zip"
+    with zipfile.ZipFile(source) as original, zipfile.ZipFile(altered, "w") as target:
+        for name in original.namelist():
+            target.writestr(name, original.read(name))
+        target.writestr("../outside.txt", b"must not escape extraction root")
+    Path(str(altered) + ".sha256").write_text(
+        f"{hashlib.sha256(altered.read_bytes()).hexdigest()}  unsafe.zip\\n"
+    )
+    report = verify_package(altered, "abc123")
+    assert report["status"] == "FAIL"
+    assert report["checks"]["zip_paths_safe"] is False
+    assert report["checks"]["unsafe_zip_paths"] == ["../outside.txt"]
+
+
+def test_package_verifier_rejects_symlink_entry(tmp_path: Path):
+    source = make_package(tmp_path)
+    altered = tmp_path / "symlink.zip"
+    with zipfile.ZipFile(source) as original, zipfile.ZipFile(altered, "w") as target:
+        for name in original.namelist():
+            target.writestr(name, original.read(name))
+        link = zipfile.ZipInfo("data/model-link")
+        link.create_system = 3
+        link.external_attr = (0o120777 << 16)
+        target.writestr(link, b"../../outside")
+    Path(str(altered) + ".sha256").write_text(
+        f"{hashlib.sha256(altered.read_bytes()).hexdigest()}  symlink.zip\\n"
+    )
+    report = verify_package(altered, "abc123")
+    assert report["status"] == "FAIL"
+    assert report["checks"]["no_symlinks"] is False
+    assert report["checks"]["symlink_entries"] == ["data/model-link"]

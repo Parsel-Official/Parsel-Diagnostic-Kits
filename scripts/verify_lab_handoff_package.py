@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import json
 import re
+import stat
 import subprocess
 import zipfile
 from datetime import datetime, timezone
@@ -47,6 +48,21 @@ def verify_package(zip_path: Path, expected_commit: str | None = None) -> dict:
     try:
         with zipfile.ZipFile(zip_path) as archive:
             names = [name for name in archive.namelist() if not name.endswith("/")]
+            unsafe_zip_paths: list[str] = []
+            symlink_entries: list[str] = []
+            for info in archive.infolist():
+                normalized = info.filename.replace("\\", "/")
+                path = PurePosixPath(normalized)
+                if (not normalized or path.is_absolute()
+                        or ".." in path.parts or (path.parts and path.parts[0].endswith(":"))):
+                    unsafe_zip_paths.append(info.filename)
+                mode = (info.external_attr >> 16) & 0o170000
+                if mode == stat.S_IFLNK:
+                    symlink_entries.append(info.filename)
+            if unsafe_zip_paths:
+                errors.append("ZIP contains unsafe entry paths")
+            if symlink_entries:
+                errors.append("ZIP contains symbolic-link entries")
             if len(names) != len(set(names)):
                 errors.append("ZIP contains duplicate entry paths")
             if "SHA256SUMS.txt" not in names or "HANDOFF_SOURCE_COMMIT.txt" not in names:
@@ -96,6 +112,10 @@ def verify_package(zip_path: Path, expected_commit: str | None = None) -> dict:
                 "internal_hash_failures": bad_hashes,
                 "uncovered_files": uncovered,
                 "secret_env_files": secrets,
+                "unsafe_zip_paths": unsafe_zip_paths,
+                "symlink_entries": symlink_entries,
+                "zip_paths_safe": not unsafe_zip_paths,
+                "no_symlinks": not symlink_entries,
                 "package_commit": package_commit,
                 "manifest_hashes_pass": not missing and not bad_hashes and not uncovered,
                 "no_secrets": not secrets,

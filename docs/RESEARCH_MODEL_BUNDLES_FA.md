@@ -71,3 +71,26 @@ docker compose config --quiet
 - endpointها در `/api/v1/research-models/qpcr-curve` و `/api/v1/research-models/hiv-dilution` قرار دارند و دسترسی آن‌ها به مجوز `ML_MANAGE` نیاز دارد؛ خارج از development، محدودیت platform-admin نیز روی router اعمال می‌شود.
 - فایل `.env` و رمزهای محیط مقصد را در بسته قابل اشتراک یا Git قرار ندهید. برای استقرار واقعی، مقادیر یکتای محیط مقصد را از مسیر امن تزریق کنید.
 - این بسته‌بندی، آمادگی artifact و مسیر نرم‌افزاری را بررسی می‌کند؛ به‌تنهایی مجوز استفاده تشخیصی یا ادعای اعتبار بالینی ایجاد نمی‌کند.
+
+## ساخت بسته نهایی تحویل RUO
+
+پس از آماده‌بودن هر دو runtime bundle و commit شدن تغییرات توسعه، از ریشه مخزن فرمان زیر بسته قابل انتقال را می‌سازد:
+
+```powershell
+python scripts/build_lab_handoff_package.py
+```
+
+یا از Make:
+
+```powershell
+make handoff-package
+```
+
+این فرایند:
+1. مخزن را به commit تمیز و مشخص محدود می‌کند و در صورت وجود تغییر commit‌نشده متوقف می‌شود.
+2. کنترل preflight نرم‌افزاری را اجرا می‌کند؛ وضعیت `BLOCKED_EXPECTED` برای registry تشخیصی خالی، در صورت حفظ fail-closed، خطا محسوب نمی‌شود.
+3. snapshot همان commit را از Git می‌سازد و دو bundle runtime محلی را به آن اضافه می‌کند.
+4. فایل منبع commit، راهنمای RUO، گزارش preflight و manifest کامل SHA-256 را در بسته قرار می‌دهد.
+5. ZIP و sidecar هش را می‌سازد و verifier موجود را با همان commit مورد انتظار اجرا می‌کند.
+
+خروجی در `artifacts/lab_handoff/` قرار می‌گیرد. پوشه artifacts در Git نادیده گرفته می‌شود و فایل‌های مدل نیز وارد Git نمی‌شوند. بسته فقط زمانی آماده تحویل نرم‌افزاری است که اسکریپت با کد خروجی صفر تمام شود و `package_verification.json` وضعیت PASS داشته باشد. اجرای موفق این فرایند به معنی اعتبارسنجی آزمایشگاهی، مجوز تشخیصی یا ارتقای TRL نیست.

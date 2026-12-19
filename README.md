@@ -25,23 +25,15 @@ The container image is Chainguard's maintained distribution of MinIO Server, not
 
 Runtime model bundle packaging, checksum verification, API paths and smoke-test commands: [docs/RESEARCH_MODEL_BUNDLES_FA.md](docs/RESEARCH_MODEL_BUNDLES_FA.md).
 
-## Research handoff software preflight
+## Research handoff package
 
-Run the software integrity preflight before creating a research handoff:
-
-```bash
-python scripts/research_handoff_preflight.py
-```
-
-It verifies research model checksums, Ct-use prohibition, the empty diagnostic registry's fail-closed boundary, and the non-inference QuantStudio preview. A PASS is not model validation, laboratory validation, production assurance, or TRL 5 certification.
-
-Verify the generated handoff ZIP, internal manifest, SHA-256 sidecar, absence of .env secrets, and source commit before distribution:
+After committing all development changes and preparing the two local runtime model bundles, build the versioned RUO handoff in one command:
 
 ```bash
-python scripts/verify_lab_handoff_package.py
+python scripts/build_lab_handoff_package.py
 ```
 
-Rebuild the package from the latest committed HEAD before distribution; a package that records an older commit is stale.
+The builder requires a clean Git worktree, runs the software preflight, snapshots the exact commit, adds the local model bundles, creates internal SHA-256 checksums and a ZIP sidecar, then runs the package verifier. Output is written to `artifacts/lab_handoff/`. A successful package build proves software/package integrity only; it does not establish clinical validity, laboratory validation, production readiness, or TRL 5.
 
 ## Pre-laboratory software readiness
 

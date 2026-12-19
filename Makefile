@@ -1,4 +1,4 @@
-.PHONY: setup infra generate-data train api worker test lint
+.PHONY: setup infra generate-data train api worker test lint handoff-package
 
 setup:
 	pip install -e ".[dev]"
@@ -32,3 +32,6 @@ test:
 
 lint:
 	ruff check src tests scripts
+
+handoff-package:
+	python scripts/build_lab_handoff_package.py
