@@ -109,6 +109,18 @@
     .badge.fail { color: var(--danger); border-color: var(--danger); }
     .msg { margin-top: 0.6rem; color: var(--muted); font-size: 0.85rem; white-space: pre-wrap; }
     .actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    .live-head { display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap; }
+    .live-indicator { display:inline-flex; align-items:center; gap:.45rem; color:var(--muted); font-size:.82rem; }
+    .live-dot { width:.55rem; height:.55rem; border-radius:50%; background:var(--ok); display:inline-block; }
+    .live-dot.warn { background:var(--warn); } .live-dot.fail { background:var(--danger); }
+    .live-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(155px,1fr)); gap:.7rem; margin-top:.8rem; }
+    .live-card { border:1px solid var(--line); padding:.8rem; background:#10211d; min-width:0; }
+    .live-card strong { display:block; font-size:1.12rem; margin:.25rem 0; overflow-wrap:anywhere; }
+    .live-card small { color:var(--muted); font-size:.76rem; }
+    .live-card .badge { margin-top:.2rem; }
+    .meter { height:6px; background:#263b35; margin-top:.55rem; overflow:hidden; }
+    .meter > span { display:block; height:100%; width:0; background:var(--accent); transition:width .35s ease; }
+    .live-foot { color:var(--muted); font-size:.78rem; margin-top:.8rem; }
   </style>
 </head>
 <body>
@@ -123,6 +135,18 @@
   </header>
   <main>
     <div class="stats" id="stats"></div>
+
+    <section id="liveMonitor">
+      <div class="live-head">
+        <h2>Live System Monitoring</h2>
+        <span class="live-indicator"><i class="live-dot" id="liveDot"></i><span id="liveState">Connecting…</span></span>
+      </div>
+      <div class="live-grid" id="serviceGrid">
+        <div class="live-card"><small>Monitoring</small><strong>Connecting…</strong></div>
+      </div>
+      <div class="live-grid" id="resourceGrid"></div>
+      <div class="live-foot" id="liveUpdated">Auto-refresh: 5 seconds · Waiting for first telemetry sample</div>
+    </section>
 
     <section>
       <h2>Import instrument output (CSV / RDML)</h2>
@@ -308,11 +332,66 @@
         </table>`;
     }
 
-    async function refreshAll() {
-      await Promise.all([refreshSummary(), refreshJobs(), refreshSamples()]);
+    function formatBytes(value) {
+      if (value === null || value === undefined) return "N/A";
+      const units = ["B", "KB", "MB", "GB", "TB"];
+      let n = Number(value), i = 0;
+      while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+      return `${n.toFixed(i ? 1 : 0)} ${units[i]}`;
     }
 
-    document.getElementById("btnRefresh").onclick = () => refreshAll().catch(e => alert(e.message));
+    function serviceLabel(key) {
+      return ({api:"API", postgres:"PostgreSQL", redis:"Redis", minio:"MinIO", celery_worker:"Celery Worker"})[key] || key;
+    }
+
+    async function refreshLive() {
+      const dot = document.getElementById("liveDot");
+      try {
+        const data = await api("/dashboard/live");
+        const states = Object.values(data.services || {}).map(s => s.status);
+        const good = states.filter(s => s === "healthy").length;
+        const overall = data.status || "unknown";
+        dot.className = "live-dot" + (overall === "healthy" ? "" : overall === "degraded" ? " warn" : " fail");
+        document.getElementById("liveState").textContent = `${overall.toUpperCase()} · ${good}/${states.length} services online`;
+        document.getElementById("serviceGrid").innerHTML = Object.entries(data.services || {}).map(([key, item]) => {
+          const state = item.status || "unknown";
+          const cls = state === "healthy" ? "ok" : state === "degraded" ? "warn" : "fail";
+          const details = key === "celery_worker" ? `${(item.workers || []).length} worker · ${item.active_tasks || 0} active · ${item.reserved_tasks || 0} reserved · ${item.latency_ms ?? "—"} ms` :
+            item.latency_ms !== undefined ? `${item.latency_ms} ms` : item.error || "Probe completed";
+          return `<div class="live-card"><small>${serviceLabel(key)}</small><strong><span class="badge ${cls}">${state}</span></strong><small>${details}</small></div>`;
+        }).join("");
+        const r = data.resources || {}, j = data.jobs || {};
+        const memPct = r.memory_used_bytes && r.memory_limit_bytes ? Math.min(100, r.memory_used_bytes / r.memory_limit_bytes * 100) : null;
+        const diskPct = r.disk_used_bytes && r.disk_total_bytes ? Math.min(100, r.disk_used_bytes / r.disk_total_bytes * 100) : null;
+        const resourceCards = [
+          ["API container CPU · one-core scale", r.cpu_percent === null ? "Not exposed" : `${r.cpu_percent}%`, r.cpu_percent],
+          ["API container RAM", r.memory_used_bytes == null ? "N/A" : r.memory_limit_bytes == null ? formatBytes(r.memory_used_bytes) : `${formatBytes(r.memory_used_bytes)} / ${formatBytes(r.memory_limit_bytes)}`, memPct],
+          ["Mounted data volume", r.disk_used_bytes == null ? "N/A" : `${formatBytes(r.disk_used_bytes)} / ${formatBytes(r.disk_total_bytes)}`, diskPct],
+          ["Jobs · Pending", j.pending ?? 0, null],
+          ["Jobs · Running", j.running ?? 0, null],
+          ["Jobs · Completed", j.completed ?? 0, null],
+          ["Jobs · Failed", j.failed ?? 0, null],
+          ["Redis queue depth", data.services?.redis?.queue_depth ?? "N/A", null],
+          ["Redis memory", formatBytes(data.services?.redis?.used_memory_bytes), null]
+        ];
+        document.getElementById("resourceGrid").innerHTML = resourceCards.map(([label, value, pct]) =>
+          `<div class="live-card"><small>${label}</small><strong>${value}</strong>${pct === null || pct === undefined ? "" : `<div class="meter"><span style="width:${Math.max(0, Math.min(100, pct))}%"></span></div>`}</div>`
+        ).join("");
+        document.getElementById("liveUpdated").textContent =
+          `Auto-refresh: 5 seconds · Last update: ${new Date(data.timestamp * 1000).toLocaleTimeString()} · Metrics scope: API container and dependency probes`;
+      } catch (e) {
+        dot.className = "live-dot fail";
+        document.getElementById("liveState").textContent = "MONITORING UNAVAILABLE";
+        document.getElementById("serviceGrid").innerHTML = `<div class="live-card"><strong>Telemetry unavailable</strong><small>${e.message}</small></div>`;
+        document.getElementById("liveUpdated").textContent = "Could not retrieve live telemetry. The dashboard will retry automatically.";
+      }
+    }
+
+    async function refreshAll() {
+      await Promise.allSettled([refreshSummary(), refreshJobs(), refreshSamples(), refreshLive()]);
+    }
+
+    document.getElementById("btnRefresh").onclick = () => refreshAll();
 
     document.getElementById("btnImport").onclick = async () => {
       const msg = document.getElementById("importMsg");
@@ -418,7 +497,12 @@
       } catch (e) { msg.textContent = e.message; }
     };
 
-    refreshAll().catch(e => console.error(e));
+    async function pollDashboard() {
+      await refreshAll();
+      window.setTimeout(pollDashboard, 5000);
+    }
+
+    pollDashboard();
   </script>
 </body>
 </html>
